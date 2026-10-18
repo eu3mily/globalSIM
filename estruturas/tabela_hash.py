@@ -29,6 +29,19 @@ class TabelaHashPaises:
     def _fator_de_carga(self) -> float:
         return self.tamanho / self.capacidade
 
+    def _redimensionar(self):
+        nova_capacidade = self.capacidade * 2 + 1
+        antigos_baldes = self.baldes
+
+        self.capacidade = nova_capacidade
+        self.baldes = [[] for _ in range(self.capacidade)]
+        self.tamanho = 0
+        self.colisoes_totais = 0
+
+        for balde in antigos_baldes:
+            for par in balde:
+                self.inserir(par.chave, par.valor)
+
     def inserir(self, chave: str, valor: dict) -> bool:
         chave = chave.upper().strip()
         indice = self._funcao_hash(chave)
@@ -46,6 +59,9 @@ class TabelaHashPaises:
 
         balde.append(ParChaveValor(chave, valor))
         self.tamanho += 1
+
+        if self._fator_de_carga() > 0.75:
+            self._redimensionar()
         return True
 
     def buscar(self, chave: str):
