@@ -1,0 +1,58 @@
+[
+    {
+        "codigo": "BR",
+        "pais": "Brasil",
+        "regiao": "América do Sul",
+        "operadora": "Vivo Global",
+        "tecnologia": "5G"
+    },
+    {
+        "codigo": "CA",
+        "pais": "Canadá",
+        "regiao": "América do Norte",
+        "operadora": "Rogers CA",
+        "tecnologia": "5G"
+    },
+    {
+        "codigo": "ES",
+        "pais": "Espanha",
+        "regiao": "Europa",
+        "operadora": "Movistar ES",
+        "tecnologia": "5G"
+    },
+    {
+        "codigo": "FR",
+        "pais": "França",
+        "regiao": "Europa",
+        "operadora": "Orange FR",
+        "tecnologia": "5G"
+    },
+    {
+        "codigo": "IT",
+        "pais": "Itália",
+        "regiao": "Europa",
+        "operadora": "TIM Italia",
+        "tecnologia": "5G"
+    },
+    {
+        "codigo": "JP",
+        "pais": "Japão",
+        "regiao": "Ásia",
+        "operadora": "NTT Docomo",
+        "tecnologia": "5G"
+    },
+    {
+        "codigo": "PT",
+        "pais": "Portugal",
+        "regiao": "Europa",
+        "operadora": "MEO Travel",
+        "tecnologia": "5G"
+    },
+    {
+        "codigo": "US",
+        "pais": "Estados Unidos",
+        "regiao": "América do Norte",
+        "operadora": "AT&T Roam",
+        "tecnologia": "5G"
+    }
+]
