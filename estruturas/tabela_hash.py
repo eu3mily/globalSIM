@@ -74,9 +74,33 @@ class TabelaHashPaises:
                 return par.valor
         return None
 
+    def remover(self, chave: str) -> bool:
+        chave = chave.upper().strip()
+        indice = self._funcao_hash(chave)
+        balde = self.baldes[indice]
+
+        for i, par in enumerate(balde):
+            if par.chave == chave:
+                balde.pop(i)
+                self.tamanho -= 1
+                return True
+        return False
+
     def listar_todos(self) -> list:
         todos = []
         for balde in self.baldes:
             for par in balde:
                 todos.append(par.valor)
         return todos
+
+    def obter_metricas(self) -> dict:
+        """Instrumentação exigida para análise da estrutura"""
+        distribuicao = [len(b) for b in self.baldes]
+        maior_balde = max(distribuicao) if distribuicao else 0
+        return {
+            "capacidade": self.capacidade,
+            "elementos": self.tamanho,
+            "fator_de_carga": round(self._fator_de_carga(), 3),
+            "colisoes_registradas": self.colisoes_totais,
+            "maior_cadeia": maior_balde
+        }
