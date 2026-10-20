@@ -1,0 +1,83 @@
+/* GlobalSIM — estilos complementares ao Bootstrap 5 */
+
+:root {
+    --gs-azul: #0b3d91;
+    --gs-azul-claro: #1e6fd9;
+    --gs-fundo: #f4f7fb;
+}
+
+body {
+    background-color: var(--gs-fundo);
+}
+
+/* ---------- Navegação e rodapé ---------- */
+
+.gs-navbar {
+    background: linear-gradient(90deg, var(--gs-azul), var(--gs-azul-claro));
+}
+
+.gs-navbar .nav-link.active {
+    border-bottom: 2px solid #fff;
+}
+
+.gs-footer {
+    border-top: 1px solid #dee2e6;
+    background-color: #fff;
+}
+
+/* ---------- Página inicial ---------- */
+
+.gs-hero {
+    background: linear-gradient(135deg, var(--gs-azul), var(--gs-azul-claro));
+    color: #fff;
+    border-radius: 1rem;
+}
+
+.gs-card-acao {
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.gs-card-acao:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1) !important;
+}
+
+.gs-card-acao .gs-icone {
+    font-size: 2rem;
+}
+
+/* ---------- Instrumentação da Tabela Hash ---------- */
+
+.gs-metrica {
+    background-color: #fff;
+    border: 1px solid #e3e8ef;
+    border-radius: 0.75rem;
+    padding: 0.75rem;
+    height: 100%;
+}
+
+.gs-metrica .gs-valor {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--gs-azul);
+    font-variant-numeric: tabular-nums;
+}
+
+.gs-metrica .gs-rotulo {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #6c757d;
+}
+
+/* ---------- Tabelas e formulários ---------- */
+
+.gs-codigo {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+}
+
+.text-uppercase::placeholder {
+    text-transform: none;
+}

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}GlobalSIM{% endblock %} · EDII</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="d-flex flex-column min-vh-100">
+    {# Item do menu fica destacado quando o endpoint atual pertence a ele #}
+    {% set menu = [
+        ("index", "Início", ["index"]),
+        ("listar_paises", "Gerenciar Países", ["listar_paises", "criar_pais", "editar_pais"]),
+        ("consultar_cobertura", "Consultar Cobertura", ["consultar_cobertura"]),
+        ("diferencial", "Diferencial", ["diferencial"]),
+    ] %}
+    <nav class="navbar navbar-expand-lg navbar-dark gs-navbar shadow-sm mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="{{ url_for('index') }}">🌐 GlobalSIM</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menuPrincipal"
+                    aria-controls="menuPrincipal" aria-expanded="false" aria-label="Abrir menu">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="menuPrincipal">
+                <div class="navbar-nav ms-auto">
+                    {% for endpoint, rotulo, ativos in menu %}
+                        <a class="nav-link {% if request.endpoint in ativos %}active fw-semibold{% endif %}"
+                           {% if request.endpoint in ativos %}aria-current="page"{% endif %}
+                           href="{{ url_for(endpoint) }}">{{ rotulo }}</a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container flex-grow-1">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+                </div>
+            {% endfor %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="gs-footer mt-5 py-3">
+        <div class="container small text-muted d-flex flex-wrap justify-content-between gap-2">
+            <span>GlobalSIM · Serviço Internacional de Internet por eSIM</span>
+            <span>Estruturas de Dados II · UNEB</span>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
