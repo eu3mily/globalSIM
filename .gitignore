@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Ambiente virtual
+venv/
+.venv/
+
+# Arquivo temporário da gravação atômica do JSON
+arquivos/*.tmp
+
+# Editores e sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
