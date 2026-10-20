@@ -3,10 +3,10 @@
 Projeto acadêmico da disciplina de Estrutura de Dados II. O GlobalSIM é um sistema de gerenciamento de cobertura eSIM internacional, utilizando estruturas de dados puras implementadas do zero.
 
 ## 👥 Equipe
-* Membro 1: Guilherme Garboggini Melo Andrade
-* Membro 2: João Victor Novaes Cirino
-* Membro 3: Felipe Duque Flores Silva
-* Membro 4: Emily Camile Veloz Valente 
+* Membro 1: Felipe Duque Flores Silva — Tabela Hash e instrumentação (`estruturas/tabela_hash.py`)
+* Membro 2: Emily Camile Veloz Valente — Backend Flask, rotas CRUD e persistência JSON (`app.py`, `arquivos/paises.json`)
+* Membro 3: João Victor Novaes Cirino — Interface web: templates Jinja, Bootstrap e CSS (`templates/`, `static/`)
+* Membro 4: Guilherme Garboggini Melo Andrade — Diferencial (Planejador de Viagem) e documentação (`templates/planejador_roteiro.html`, `README.md`)
 
 ## 🛠 Tecnologias e Estruturas Utilizadas
 * **Linguagem:** Python 3 + Flask (Backend e Roteamento WSGI)
@@ -25,6 +25,6 @@ Para o diferencial exigido nesta etapa, desenvolvemos o módulo **Planejador Int
 2. Ative o ambiente:
    * Windows: `venv\Scripts\activate`
    * Linux/Mac: `source venv/bin/activate`
-3. Instale as dependências: `pip install flask`
+3. Instale as dependências: `pip install -r requirements.txt`
 4. Execute o servidor: `python app.py`
 5. Acesse no navegador: `http://127.0.0.1:5000`
