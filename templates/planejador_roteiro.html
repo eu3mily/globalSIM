@@ -1,0 +1,47 @@
+<!-- templates/planejador_roteiro.html -->
+{% extends "base.html" %}
+{% block content %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-4">
+        <h4 class="card-title fw-bold text-primary">✈️ Planejador de Viagem Inteligente</h4>
+        <p class="text-muted">Informe os códigos dos países do seu roteiro separados por vírgula (ex: <code>BR, PT, ES, IT, JP</code>) para calcular a viabilidade de conectividade da sua viagem.</p>
+        
+        <form method="POST" action="{{ url_for('planejador_roteiro') }}">
+            <div class="input-group mb-3">
+                <input type="text" name="roteiro" class="form-control text-uppercase" placeholder="Ex: BR, PT, US" required>
+                <button class="btn btn-success px-4" type="submit">Analisar Roteiro</button>
+            </div>
+        </form>
+
+        {% if analise %}
+        <div class="mt-5">
+            <h5>Índice de Cobertura do Roteiro: 
+                <span class="badge {% if analise.indice_cobertura == 100 %}bg-success{% elif analise.indice_cobertura > 50 %}bg-warning text-dark{% else %}bg-danger{% endif %} fs-6">
+                    {{ analise.indice_cobertura }}%
+                </span>
+            </h5>
+            
+            <div class="progress mb-4" style="height: 12px;">
+                <div class="progress-bar {% if analise.indice_cobertura == 100 %}bg-success{% elif analise.indice_cobertura > 50 %}bg-warning{% else %}bg-danger{% endif %}" 
+                     role="progressbar" style="width: {{ analise.indice_cobertura }}%"></div>
+            </div>
+
+            <ul class="list-group shadow-sm">
+                {% for item in analise.destinos %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong class="fs-5">{{ item.codigo }}</strong> - <span class="text-secondary">{{ item.nome }}</span>
+                    </div>
+                    {% if item.coberto %}
+                        <span class="badge bg-success rounded-pill px-3 py-2">Cobertura OK ({{ item.tecnologia }})</span>
+                    {% else %}
+                        <span class="badge bg-danger rounded-pill px-3 py-2">Sem Cobertura</span>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
