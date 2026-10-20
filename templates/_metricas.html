@@ -1,0 +1,53 @@
+{# Instrumentação da Tabela Hash. Espera a variável 'metricas' vinda de obter_metricas(). #}
+{% set carga = metricas.fator_de_carga %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <h6 class="text-muted fw-bold mb-0">Status da Tabela Hash (Instrumentação)</h6>
+            <span class="small text-muted">Encadeamento separado · redimensiona quando a carga passa de 0,75</span>
+        </div>
+        <div class="row row-cols-2 row-cols-md-5 g-3 text-center">
+            <div class="col">
+                <div class="gs-metrica">
+                    <div class="gs-valor">{{ metricas.capacidade }}</div>
+                    <div class="gs-rotulo">Capacidade (baldes)</div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="gs-metrica">
+                    <div class="gs-valor">{{ metricas.elementos }}</div>
+                    <div class="gs-rotulo">Elementos</div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="gs-metrica">
+                    <div class="gs-valor">{{ "%.3f"|format(carga) }}</div>
+                    <div class="gs-rotulo">Fator de carga</div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="gs-metrica">
+                    <div class="gs-valor">{{ metricas.colisoes_registradas }}</div>
+                    <div class="gs-rotulo">Colisões</div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="gs-metrica">
+                    <div class="gs-valor">{{ metricas.maior_cadeia }}</div>
+                    <div class="gs-rotulo">Maior cadeia</div>
+                </div>
+            </div>
+        </div>
+        <div class="mt-3">
+            <div class="d-flex justify-content-between small text-muted mb-1">
+                <span>Ocupação em relação ao limite de rehashing</span>
+                <span>{{ (carga / 0.75 * 100)|round|int }}%</span>
+            </div>
+            <div class="progress" style="height: 8px;" role="progressbar"
+                 aria-label="Fator de carga" aria-valuenow="{{ carga }}" aria-valuemin="0" aria-valuemax="0.75">
+                <div class="progress-bar {% if carga > 0.6 %}bg-warning{% else %}bg-success{% endif %}"
+                     style="width: {{ [carga / 0.75 * 100, 100]|min }}%"></div>
+            </div>
+        </div>
+    </div>
+</div>

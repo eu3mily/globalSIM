@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Início{% endblock %}
+{% block content %}
+<section class="gs-hero p-4 p-md-5 mb-4 shadow-sm">
+    <h1 class="display-6 fw-bold">Internet móvel por eSIM para viajantes internacionais</h1>
+    <p class="lead mb-4">
+        Administre os países atendidos pela GlobalSIM e consulte a cobertura de cada destino.
+        As consultas são feitas sobre uma Tabela Hash própria, carregada a partir do arquivo JSON.
+    </p>
+    <a class="btn btn-light btn-lg me-2 mb-2" href="{{ url_for('consultar_cobertura') }}">Consultar cobertura</a>
+    <a class="btn btn-outline-light btn-lg mb-2" href="{{ url_for('listar_paises') }}">Gerenciar países</a>
+</section>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <a class="card h-100 border-0 shadow-sm text-decoration-none text-body gs-card-acao" href="{{ url_for('listar_paises') }}">
+            <div class="card-body">
+                <div class="gs-icone mb-2">🗺️</div>
+                <h5 class="card-title fw-bold">Países atendidos</h5>
+                <p class="card-text text-muted mb-0">Cadastre, altere, remova e liste os países com cobertura da GlobalSIM.</p>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-4">
+        <a class="card h-100 border-0 shadow-sm text-decoration-none text-body gs-card-acao" href="{{ url_for('consultar_cobertura') }}">
+            <div class="card-body">
+                <div class="gs-icone mb-2">📶</div>
+                <h5 class="card-title fw-bold">Consulta de cobertura</h5>
+                <p class="card-text text-muted mb-0">Informe o código do país (ex.: IT) e veja operadora e tecnologia disponíveis.</p>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-4">
+        <a class="card h-100 border-0 shadow-sm text-decoration-none text-body gs-card-acao" href="{{ url_for('diferencial') }}">
+            <div class="card-body">
+                <div class="gs-icone mb-2">✈️</div>
+                <h5 class="card-title fw-bold">Diferencial da equipe</h5>
+                <p class="card-text text-muted mb-0">Planejador de viagem com validação de cobertura para roteiros com vários destinos.</p>
+            </div>
+        </a>
+    </div>
+</div>
+
+{% include "_metricas.html" %}
+{% endblock %}
