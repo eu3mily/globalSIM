@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Países Atendidos{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <h3 class="mb-0">Países Atendidos</h3>
+    {% if not formulario %}
+        <a class="btn btn-primary" href="{{ url_for('criar_pais') }}">+ Novo País</a>
+    {% endif %}
+</div>
+
+{# 'formulario' vem de contexto_formulario() no app.py: None na listagem, dict no cadastro/edição #}
+{% if formulario %}
+    {% set dados = formulario.dados %}
+    {% set editando = request.endpoint == 'editar_pais' %}
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body p-4">
+            <h5 class="card-title fw-bold mb-3">{{ formulario.titulo }}</h5>
+
+            {% if formulario.erros %}
+                <div class="alert alert-danger" role="alert">
+                    <ul class="mb-0">
+                        {% for erro in formulario.erros %}<li>{{ erro }}</li>{% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+
+            <form method="POST" action="{{ formulario.acao }}" class="row g-3">
+                <div class="col-md-2">
+                    <label for="codigo" class="form-label">Código</label>
+                    {% if editando %}
+                        {# O código é a chave da Tabela Hash e não pode ser alterado #}
+                        <input type="text" id="codigo" class="form-control gs-codigo" value="{{ dados.codigo }}" disabled>
+                    {% else %}
+                        <input type="text" id="codigo" name="codigo" class="form-control text-uppercase gs-codigo"
+                               maxlength="2" pattern="[A-Za-z]{2}" title="Duas letras (ex.: BR)" placeholder="BR"
+                               value="{{ dados.codigo or '' }}" required autofocus>
+                    {% endif %}
+                </div>
+                <div class="col-md-4">
+                    <label for="pais" class="form-label">Nome do país</label>
+                    <input type="text" id="pais" name="pais" class="form-control" value="{{ dados.pais or '' }}" required
+                           {% if editando %}autofocus{% endif %}>
+                </div>
+                <div class="col-md-3">
+                    <label for="regiao" class="form-label">Região</label>
+                    <input type="text" id="regiao" name="regiao" class="form-control" list="regioes"
+                           value="{{ dados.regiao or '' }}" required>
+                    <datalist id="regioes">
+                        <option value="América do Sul">
+                        <option value="América do Norte">
+                        <option value="América Central">
+                        <option value="Europa">
+                        <option value="Ásia">
+                        <option value="África">
+                        <option value="Oceania">
+                    </datalist>
+                </div>
+                <div class="col-md-3">
+                    <label for="tecnologia" class="form-label">Tecnologia</label>
+                    <input type="text" id="tecnologia" name="tecnologia" class="form-control" list="tecnologias"
+                           placeholder="ex.: 5G" value="{{ dados.tecnologia or '' }}" required>
+                    <datalist id="tecnologias">
+                        <option value="5G">
+                        <option value="4G LTE">
+                        <option value="3G">
+                    </datalist>
+                </div>
+                <div class="col-md-6">
+                    <label for="operadora" class="form-label">Operadora</label>
+                    <input type="text" id="operadora" name="operadora" class="form-control"
+                           value="{{ dados.operadora or '' }}" required>
+                </div>
+                <div class="col-12 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Salvar</button>
+                    <a href="{{ url_for('listar_paises') }}" class="btn btn-outline-secondary">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endif %}
+
+{% include "_metricas.html" %}
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th scope="col">Código</th>
+                    <th scope="col">País</th>
+                    <th scope="col">Região</th>
+                    <th scope="col">Operadora</th>
+                    <th scope="col">Tecnologia</th>
+                    <th scope="col" class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in paises %}
+                <tr>
+                    <td class="gs-codigo">{{ p.codigo }}</td>
+                    <td>{{ p.pais }}</td>
+                    <td>{{ p.regiao }}</td>
+                    <td>{{ p.operadora }}</td>
+                    <td><span class="badge bg-light text-dark border">{{ p.tecnologia }}</span></td>
+                    <td class="text-end text-nowrap">
+                        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('editar_pais', codigo=p.codigo) }}">Editar</a>
+                        <form action="{{ url_for('remover_pais', codigo=p.codigo) }}" method="POST" class="d-inline"
+                              data-confirmar="Remover {{ p.pais }} ({{ p.codigo }})?">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Remover</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">Nenhum país cadastrado.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer bg-white small text-muted">
+        {{ paises|length }} país(es) listado(s) a partir da Tabela Hash.
+    </div>
+</div>
+
+<script>
+    // Confirmação antes de remover; o texto vem do atributo para não misturar Jinja com JS
+    document.querySelectorAll("form[data-confirmar]").forEach(function (form) {
+        form.addEventListener("submit", function (evento) {
+            if (!confirm(form.dataset.confirmar)) {
+                evento.preventDefault();
+            }
+        });
+    });
+</script>
+{% endblock %}
