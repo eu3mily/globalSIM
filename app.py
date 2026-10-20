@@ -170,5 +170,42 @@ def diferencial():
 # Dados são carregados na inicialização, como exige o enunciado.
 carregar_dados()
 
+@app.route("/planejador", methods=["GET", "POST"])
+def planejador_roteiro():
+    analise = None
+    if request.method == "POST":
+        roteiro_str = request.form.get("roteiro", "")
+        # Limpa e separa os códigos digitados pelo usuário
+        destinos_raw = [d.strip().upper() for d in roteiro_str.split(",") if d.strip()]
+        total = len(destinos_raw)
+        cobertos = 0
+        destinos_processados = []
+
+        # Faz a busca na Tabela Hash (O(1)) para cada país do roteiro
+        for cod in destinos_raw:
+            info = tabela_paises.buscar(cod)
+            if info:
+                cobertos += 1
+                destinos_processados.append({
+                    "codigo": cod, 
+                    "nome": info["pais"], 
+                    "coberto": True, 
+                    "tecnologia": info["tecnologia"]
+                })
+            else:
+                destinos_processados.append({
+                    "codigo": cod, 
+                    "nome": "Destino Fora de Área", 
+                    "coberto": False, 
+                    "tecnologia": "N/A"
+                })
+
+        # Calcula a porcentagem do roteiro que tem internet
+        indice = round((cobertos / total) * 100, 1) if total > 0 else 0
+        analise = {"destinos": destinos_processados, "indice_cobertura": indice}
+        
+    # Renderiza o arquivo com o nome exato que você escolheu
+    return render_template("planejador_roteiro.html", analise=analise)
+
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
