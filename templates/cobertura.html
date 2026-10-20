@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Consultar Cobertura{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+                <h4 class="card-title fw-bold text-center mb-4">Verificar Cobertura Internacional</h4>
+                <form method="POST" action="{{ url_for('consultar_cobertura') }}">
+                    <label for="codigo" class="form-label">Código do país</label>
+                    <div class="input-group mb-3">
+                        <input type="text" id="codigo" name="codigo" class="form-control text-uppercase gs-codigo"
+                               placeholder="ex.: IT, BR" maxlength="2" pattern="[A-Za-z]{2}"
+                               title="Duas letras do código internacional" required autofocus
+                               value="{{ codigo_busca }}">
+                        <button class="btn btn-primary px-4" type="submit">Verificar cobertura</button>
+                    </div>
+                </form>
+
+                {% if pesquisado %}
+                    {% if resultado %}
+                        <div class="alert alert-success border-0 shadow-sm mt-4">
+                            <h5 class="alert-heading fw-bold">🟢 COBERTURA DISPONÍVEL</h5>
+                            <hr>
+                            <dl class="row mb-0">
+                                <dt class="col-4">País</dt>
+                                <dd class="col-8">{{ resultado.pais }} <span class="gs-codigo text-muted">({{ resultado.codigo }})</span></dd>
+                                <dt class="col-4">Região</dt>
+                                <dd class="col-8">{{ resultado.regiao }}</dd>
+                                <dt class="col-4">Operadora</dt>
+                                <dd class="col-8">{{ resultado.operadora }}</dd>
+                                <dt class="col-4">Tecnologia</dt>
+                                <dd class="col-8 mb-0"><span class="badge bg-success">{{ resultado.tecnologia }}</span></dd>
+                            </dl>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-danger border-0 shadow-sm mt-4">
+                            <h5 class="alert-heading fw-bold">🔴 COBERTURA NÃO DISPONÍVEL</h5>
+                            <p class="mb-0">
+                                O país informado (<strong class="gs-codigo">{{ codigo_busca or "—" }}</strong>)
+                                não consta em nossa infraestrutura ativa de eSIM.
+                            </p>
+                        </div>
+                    {% endif %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
