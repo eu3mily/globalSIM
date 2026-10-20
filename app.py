@@ -162,11 +162,6 @@ def consultar_cobertura():
     )
 
 
-@app.route("/diferencial")
-def diferencial():
-    return render_template("diferencial.html")
-
-
 # Dados são carregados na inicialização, como exige o enunciado.
 carregar_dados()
 
