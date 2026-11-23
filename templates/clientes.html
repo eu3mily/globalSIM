@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Clientes{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <h3 class="mb-0">Clientes</h3>
+    <div class="d-flex flex-wrap gap-2">
+        {# Busca por ID: GET para buscar_cliente, que redireciona ao detalhe #}
+        <form method="GET" action="{{ url_for('buscar_cliente') }}" class="d-flex gap-2">
+            <input type="text" name="id" class="form-control gs-codigo" placeholder="Buscar ID" maxlength="5"
+                   inputmode="numeric" pattern="[0-9]{5}" title="ID com 5 dígitos" aria-label="Buscar cliente por ID" required>
+            <button type="submit" class="btn btn-outline-primary">Buscar</button>
+        </form>
+        {% if not formulario %}
+            <a class="btn btn-primary" href="{{ url_for('criar_cliente') }}">+ Novo cliente</a>
+        {% endif %}
+    </div>
+</div>
+
+{# 'formulario' vem do app.py: None na listagem, dict no cadastro/edição #}
+{% if formulario %}
+    {% set dados = formulario.dados %}
+    {% set editando = request.endpoint == 'editar_cliente' %}
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body p-4">
+            <h5 class="card-title fw-bold mb-3">{{ formulario.titulo }}</h5>
+
+            {% if formulario.erros %}
+                <div class="alert alert-danger" role="alert">
+                    <ul class="mb-0">
+                        {% for erro in formulario.erros %}<li>{{ erro }}</li>{% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+
+            <form method="POST" action="{{ formulario.acao }}" class="row g-3">
+                <div class="col-md-2">
+                    <label for="id" class="form-label">ID</label>
+                    {% if editando %}
+                        {# O ID é a chave da Árvore B e não pode ser alterado #}
+                        <input type="text" id="id" class="form-control gs-codigo" value="{{ dados.id }}" disabled>
+                    {% else %}
+                        <input type="text" id="id" name="id" class="form-control gs-codigo" maxlength="5"
+                               inputmode="numeric" pattern="[0-9]{5}" title="5 dígitos (vazio = gerado pelo sistema)"
+                               placeholder="automático" value="{{ dados.id or '' }}">
+                    {% endif %}
+                </div>
+                <div class="col-md-5">
+                    <label for="nome" class="form-label">Nome</label>
+                    <input type="text" id="nome" name="nome" class="form-control" value="{{ dados.nome or '' }}" required
+                           {% if editando %}autofocus{% endif %}>
+                </div>
+                <div class="col-md-5">
+                    <label for="email" class="form-label">E-mail</label>
+                    <input type="email" id="email" name="email" class="form-control" value="{{ dados.email or '' }}" required>
+                </div>
+                <div class="col-md-4">
+                    <label for="status" class="form-label">Status</label>
+                    <select id="status" name="status" class="form-select">
+                        {% for s in status_opcoes %}
+                            <option value="{{ s }}" {% if (dados.status or 'ativo') == s %}selected{% endif %}>{{ s|capitalize }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% if editando %}
+                    <div class="col-md-4">
+                        <label class="form-label">eSIM</label>
+                        <input type="text" class="form-control gs-codigo" value="{{ dados.esim or '—' }}" disabled>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Pacote</label>
+                        <input type="text" class="form-control" value="{{ dados.pacote or 'sem pacote' }}" disabled>
+                        <div class="form-text">O pacote é alterado pela associação, na página do cliente.</div>
+                    </div>
+                {% else %}
+                    <div class="col-md-4">
+                        <label for="pacote" class="form-label">Pacote</label>
+                        <select id="pacote" name="pacote" class="form-select">
+                            <option value="">Sem pacote</option>
+                            {% for p in pacotes %}
+                                <option value="{{ p.codigo }}" {% if dados.pacote|string == p.codigo|string %}selected{% endif %}>
+                                    {{ p.codigo }} · {{ p.nome }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                {% endif %}
+                <div class="col-12 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Salvar</button>
+                    <a href="{{ url_for('listar_clientes') }}" class="btn btn-outline-secondary">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endif %}
+
+{% include "_metricas_arvore.html" %}
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Nome</th>
+                    <th scope="col">E-mail</th>
+                    <th scope="col">eSIM</th>
+                    <th scope="col">Pacote</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in clientes %}
+                <tr>
+                    <td class="gs-codigo">{{ c.id }}</td>
+                    <td>{{ c.nome }}</td>
+                    <td class="small">{{ c.email }}</td>
+                    <td class="gs-codigo small">{{ c.esim or '—' }}</td>
+                    <td>{{ c.pacote or '—' }}</td>
+                    <td>
+                        <span class="badge {% if c.status == 'ativo' %}bg-success{% elif c.status == 'suspenso' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                            {{ c.status }}
+                        </span>
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('detalhar_cliente', id_cliente=c.id) }}">Ver</a>
+                        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('editar_cliente', id_cliente=c.id) }}">Editar</a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-4">Nenhum cliente cadastrado.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="small text-muted">
+            {{ clientes|length }} de {{ total_clientes }} cliente(s) · listagem em ordem de ID (percurso em ordem da Árvore B)
+        </span>
+        {% if total_paginas > 1 %}
+        <nav aria-label="Paginação de clientes">
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item {% if pagina <= 1 %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('listar_clientes', pagina=pagina - 1) }}">Anterior</a>
+                </li>
+                {% for n in range(1, total_paginas + 1) %}
+                    {% if n == 1 or n == total_paginas or (n - pagina)|abs <= 2 %}
+                        <li class="page-item {% if n == pagina %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('listar_clientes', pagina=n) }}"
+                               {% if n == pagina %}aria-current="page"{% endif %}>{{ n }}</a>
+                        </li>
+                    {% elif (n - pagina)|abs == 3 %}
+                        <li class="page-item disabled"><span class="page-link">…</span></li>
+                    {% endif %}
+                {% endfor %}
+                <li class="page-item {% if pagina >= total_paginas %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('listar_clientes', pagina=pagina + 1) }}">Próxima</a>
+                </li>
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
