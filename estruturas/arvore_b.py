@@ -49,6 +49,9 @@ class ArvoreB:
         self.max_chaves = 2 * t - 1
         self.raiz = NoArvoreB(folha=True)
         self._tamanho = 0
+        # Instrumentação
+        self._divisoes = 0          # quantas vezes _dividir_filho foi executado
+        self._ultima_busca: dict = {}  # preenchido a cada chamada de buscar()
 
     def __len__(self) -> int:
         return self._tamanho
@@ -65,19 +68,40 @@ class ArvoreB:
         return i
 
     def _localizar(self, chave: int):
-        """Desce da raiz até a chave. Devolve (nó, índice) ou (None, -1)."""
+        """
+        Desce da raiz até a chave.
+        Devolve (nó, índice, caminho, comparações); (None, -1, ...) se não achar.
+
+        caminho: lista com as chaves de cada nó visitado, da raiz até onde parou.
+        comparações: quantas chaves foram comparadas com a chave procurada.
+          Em cada nó, as i chaves menores que ela foram comparadas, mais a
+          chave da posição i (se existir), que decide entre "achou" e "descer".
+        """
         no = self.raiz
+        caminho: list[list[int]] = []
+        comparacoes = 0
         while True:
+            caminho.append(list(no.chaves))  # cópia: inserções futuras não alteram o histórico
             i = self._posicao(no, chave)
+            comparacoes += i + (1 if i < len(no.chaves) else 0)
             if i < len(no.chaves) and no.chaves[i] == chave:
-                return no, i
+                return no, i, caminho, comparacoes
             if no.folha:
-                return None, -1
+                return None, -1, caminho, comparacoes
             no = no.filhos[i]
 
     def buscar(self, chave: int) -> dict | None:
-        """Devolve o registro do cliente com esse id, ou None se não existir."""
-        no, i = self._localizar(int(chave))
+        """Devolve o registro do cliente com esse id, ou None se não existir.
+        Registra o caminho percorrido em obter_metricas()["ultima_busca"]."""
+        chave = int(chave)
+        no, i, caminho, comparacoes = self._localizar(chave)
+        self._ultima_busca = {
+            "chave": chave,
+            "encontrado": no is not None,
+            "nos_visitados": len(caminho),
+            "comparacoes": comparacoes,
+            "caminho": caminho,
+        }
         return no.valores[i] if no is not None else None
 
     # ---------- Inserção ----------
@@ -127,6 +151,7 @@ class ArvoreB:
         pai.chaves.insert(i, chave_meio)
         pai.valores.insert(i, valor_meio)
         pai.filhos.insert(i + 1, direito)
+        self._divisoes += 1
 
     def _inserir_nao_cheio(self, no: NoArvoreB, chave: int, valor: dict) -> None:
         """Insere a partir de um nó que tem garantidamente espaço."""
@@ -149,7 +174,7 @@ class ArvoreB:
     def atualizar(self, chave: int, valor: dict) -> bool:
         """Troca o registro de um id existente. Devolve False se o id não existe.
         A chave não muda, então a forma da árvore continua a mesma."""
-        no, i = self._localizar(int(chave))
+        no, i, _, _ = self._localizar(int(chave))
         if no is None:
             return False
         no.valores[i] = valor
@@ -171,3 +196,53 @@ class ArvoreB:
             saida.append(valor)
         if not no.folha:
             self._em_ordem(no.filhos[-1], saida)
+
+    def listar_niveis(self, max_niveis: int = 3) -> list[list[list[int]]]:
+        """
+        Percurso em largura (nível por nível), para desenhar a árvore.
+        Um item por nível; cada nível é a lista de nós; cada nó é a lista de chaves.
+        Ex.: [ [[50321]], [[20111, 35020], [70400, 88123]], ... ]
+        """
+        if self._tamanho == 0:
+            return []
+        niveis: list[list[list[int]]] = []
+        nivel_atual = [self.raiz]
+        while nivel_atual and len(niveis) < max_niveis:
+            niveis.append([list(no.chaves) for no in nivel_atual])
+            nivel_atual = [filho for no in nivel_atual for filho in no.filhos]
+        return niveis
+
+    # ---------- Métricas ----------
+
+    def altura(self) -> int:
+        """Número de níveis (só a raiz = 1; árvore vazia = 0).
+        Como todas as folhas estão na mesma profundidade, basta descer
+        sempre pelo primeiro filho até chegar a uma folha."""
+        if self._tamanho == 0:
+            return 0
+        niveis, no = 1, self.raiz
+        while not no.folha:
+            no = no.filhos[0]
+            niveis += 1
+        return niveis
+
+    def total_nos(self) -> int:
+        """Conta os nós percorrendo a árvore inteira."""
+        total, pilha = 0, [self.raiz]
+        while pilha:
+            no = pilha.pop()
+            total += 1
+            pilha.extend(no.filhos)
+        return total
+
+    def obter_metricas(self) -> dict:
+        """Instrumentação exigida para análise da estrutura."""
+        return {
+            "grau_minimo": self.t,
+            "max_chaves": self.max_chaves,
+            "elementos": self._tamanho,
+            "altura": self.altura(),
+            "total_nos": self.total_nos(),
+            "divisoes": self._divisoes,
+            "ultima_busca": self._ultima_busca,
+        }
