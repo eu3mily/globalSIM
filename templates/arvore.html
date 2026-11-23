@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Árvore B{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <h3 class="mb-0">Árvore B de Clientes</h3>
+    <form method="GET" action="{{ url_for('painel_arvore') }}" class="d-flex gap-2">
+        <input type="text" name="id" class="form-control gs-codigo" placeholder="Buscar ID" maxlength="5"
+               inputmode="numeric" pattern="[0-9]{5}" title="ID com 5 dígitos" value="{{ id_busca }}"
+               aria-label="Buscar ID na Árvore B" required>
+        <button type="submit" class="btn btn-primary">Buscar</button>
+    </form>
+</div>
+
+{% include "_metricas_arvore.html" %}
+
+{% if busca %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <h6 class="text-muted fw-bold mb-3">Caminho da busca pelo ID {{ busca.chave }}</h6>
+        {% include "_caminho_busca.html" %}
+        <p class="small mt-3 mb-0">
+            Uma busca sequencial em lista compararia em média <strong>{{ media_comparacoes_lista }}</strong> chaves;
+            a Árvore B fez <strong>{{ busca.comparacoes }}</strong>.
+        </p>
+    </div>
+</div>
+{% endif %}
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <h6 class="text-muted fw-bold mb-0">Primeiros {{ niveis|length }} níveis da árvore</h6>
+            <span class="small text-muted">Cada caixa é um nó; os números são as chaves (IDs).</span>
+        </div>
+        <div class="gs-arvore">
+            {% for nivel in niveis %}
+                <div class="gs-nivel">
+                    <div class="gs-nivel-rotulo">
+                        {% if loop.first %}Raiz{% else %}Nível {{ loop.index }}{% endif %}
+                        <span class="text-muted">· {{ nivel|length }} nó(s)</span>
+                    </div>
+                    <div class="gs-nivel-nos">
+                        {% for no in nivel %}
+                            <div class="gs-no">
+                                <div class="d-flex gap-1 flex-wrap justify-content-center">
+                                    {% for chave in no %}
+                                        <span class="gs-chave {% if busca and chave == busca.chave %}gs-chave-alvo{% endif %}">{{ chave }}</span>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+        <p class="small text-muted mt-3 mb-0">
+            A árvore tem {{ metricas_arvore.altura }} níveis; só os primeiros são desenhados.
+            Role horizontalmente se o nível não couber na tela.
+        </p>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <h6 class="text-muted fw-bold mb-3">Comparação de graus mínimos (mesma base de clientes)</h6>
+        {% set max_nos = comparacao|map(attribute='media_nos_visitados')|max %}
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">t</th>
+                        <th scope="col">Máx. chaves</th>
+                        <th scope="col">Altura</th>
+                        <th scope="col">Divisões</th>
+                        <th scope="col">Nós</th>
+                        <th scope="col" style="min-width: 200px;">Média de nós visitados</th>
+                        <th scope="col">Média de comparações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in comparacao %}
+                    <tr {% if c.t == metricas_arvore.grau_minimo %}class="table-primary"{% endif %}>
+                        <td class="fw-bold">{{ c.t }}{% if c.t == metricas_arvore.grau_minimo %} <span class="badge bg-primary">atual</span>{% endif %}</td>
+                        <td>{{ 2 * c.t - 1 }}</td>
+                        <td>{{ c.altura }}</td>
+                        <td>{{ c.divisoes }}</td>
+                        <td>{{ c.nos }}</td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="progress flex-grow-1" style="height: 8px;" role="progressbar"
+                                     aria-label="Média de nós visitados com t = {{ c.t }}"
+                                     aria-valuenow="{{ c.media_nos_visitados }}" aria-valuemin="0" aria-valuemax="{{ max_nos }}">
+                                    <div class="progress-bar" style="width: {{ (c.media_nos_visitados / max_nos * 100)|round(1) }}%"></div>
+                                </div>
+                                <span class="small">{{ c.media_nos_visitados }}</span>
+                            </div>
+                        </td>
+                        <td>{{ c.media_comparacoes }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="small text-muted mt-3 mb-0">
+            Quanto maior o t, menor a altura (menos nós visitados), mas cada nó tem mais chaves
+            e a busca dentro dele faz mais comparações. Referência: busca em lista ≈ {{ media_comparacoes_lista }} comparações.
+        </p>
+    </div>
+</div>
+{% endblock %}
