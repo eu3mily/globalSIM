@@ -1,0 +1,42 @@
+[
+    {
+        "codigo": 101,
+        "nome": "Europa Basic",
+        "dados_gb": 5,
+        "validade_dias": 15,
+        "regioes": ["Europa"],
+        "preco": 19.9
+    },
+    {
+        "codigo": 102,
+        "nome": "Europa Plus",
+        "dados_gb": 10,
+        "validade_dias": 30,
+        "regioes": ["Europa"],
+        "preco": 34.9
+    },
+    {
+        "codigo": 201,
+        "nome": "América Basic",
+        "dados_gb": 5,
+        "validade_dias": 15,
+        "regioes": ["América do Sul", "América do Norte", "América Central"],
+        "preco": 19.9
+    },
+    {
+        "codigo": 202,
+        "nome": "América Plus",
+        "dados_gb": 15,
+        "validade_dias": 30,
+        "regioes": ["América do Sul", "América do Norte", "América Central"],
+        "preco": 44.9
+    },
+    {
+        "codigo": 301,
+        "nome": "Global",
+        "dados_gb": 20,
+        "validade_dias": 30,
+        "regioes": ["*"],
+        "preco": 69.9
+    }
+]
