@@ -31,6 +31,24 @@
         </a>
     </div>
     <div class="col-md-4">
+        <a class="card h-100 border-0 shadow-sm text-decoration-none text-body gs-card-acao" href="{{ url_for('listar_clientes') }}">
+            <div class="card-body">
+                <div class="gs-icone mb-2">👤</div>
+                <h5 class="card-title fw-bold">Clientes</h5>
+                <p class="card-text text-muted mb-0">Cadastre, consulte por ID e associe eSIM e pacote. Os dados ficam em uma Árvore B.</p>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-4">
+        <a class="card h-100 border-0 shadow-sm text-decoration-none text-body gs-card-acao" href="{{ url_for('painel_arvore') }}">
+            <div class="card-body">
+                <div class="gs-icone mb-2">🌳</div>
+                <h5 class="card-title fw-bold">Árvore B</h5>
+                <p class="card-text text-muted mb-0">Veja os níveis, as métricas, o caminho de uma busca e a comparação de graus.</p>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-4">
         <a class="card h-100 border-0 shadow-sm text-decoration-none text-body gs-card-acao" href="{{ url_for('planejador_roteiro') }}">
             <div class="card-body">
                 <div class="gs-icone mb-2">✈️</div>
@@ -42,4 +60,8 @@
 </div>
 
 {% include "_metricas.html" %}
+{# metricas_arvore depende de o Guilherme passar a variável na rota index; sem ela o painel some #}
+{% if metricas_arvore %}
+    {% include "_metricas_arvore.html" %}
+{% endif %}
 {% endblock %}

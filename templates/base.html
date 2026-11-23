@@ -13,6 +13,9 @@
         ("index", "Início", ["index"]),
         ("listar_paises", "Gerenciar Países", ["listar_paises", "criar_pais", "editar_pais"]),
         ("consultar_cobertura", "Consultar Cobertura", ["consultar_cobertura"]),
+        ("listar_clientes", "Clientes", ["listar_clientes", "criar_cliente", "editar_cliente", "detalhar_cliente"]),
+        ("painel_arvore", "Árvore B", ["painel_arvore"]),
+        ("planejador_roteiro", "Planejador de Viagem", ["planejador_roteiro"]),
     ] %}
     <nav class="navbar navbar-expand-lg navbar-dark gs-navbar shadow-sm mb-4">
         <div class="container">
@@ -28,7 +31,6 @@
                            {% if request.endpoint in ativos %}aria-current="page"{% endif %}
                            href="{{ url_for(endpoint) }}">{{ rotulo }}</a>
                     {% endfor %}
-                    <a class="nav-link text-warning fw-semibold" href="{{ url_for('planejador_roteiro') }}">Planejador de Viagem</a>
                 </div>
             </div>
         </div>
