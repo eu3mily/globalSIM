@@ -26,6 +26,7 @@ from scripts.gerar_clientes import gerar_clientes
 TEMPLATES_PROVISORIOS = {
     "clientes.html": "clientes={{ clientes|length }}",
     "cliente_detalhe.html": "cliente={{ cliente.id }}",
+    "arvore.html": "altura={{ metricas_arvore.altura }}",
 }
 
 
@@ -246,6 +247,42 @@ class TesteRotasClientes(unittest.TestCase):
             json.dump(dados, arquivo)
         with self.assertRaises(ValueError):
             modulo_app.carregar_clientes()
+
+    # ---------- Painel da Árvore B (/arvore) ----------
+
+    def test_painel_arvore(self):
+        self.assertEqual(self.cliente.get("/arvore").status_code, 200)
+        ctx = self.contexto("arvore.html")
+        metricas = ctx["metricas_arvore"]
+        self.assertEqual(metricas["elementos"], 1000)
+        self.assertEqual(metricas["grau_minimo"], 3)
+        self.assertEqual(len(ctx["niveis"]), 3)
+        self.assertEqual(ctx["niveis"][0], [modulo_app.arvore_clientes.raiz.chaves])
+        self.assertIsNone(ctx["busca"])
+        self.assertEqual(ctx["media_comparacoes_lista"], 500.5)
+
+    def test_comparacao_de_graus_coincide_com_arvore_real(self):
+        self.cliente.get("/arvore")
+        ctx = self.contexto("arvore.html")
+        self.assertEqual([linha["t"] for linha in ctx["comparacao"]], [2, 3, 5, 10])
+        linha_t3 = next(linha for linha in ctx["comparacao"] if linha["t"] == 3)
+        metricas = ctx["metricas_arvore"]
+        self.assertEqual(linha_t3["altura"], metricas["altura"])
+        self.assertEqual(linha_t3["divisoes"], metricas["divisoes"])
+        self.assertEqual(linha_t3["nos"], metricas["total_nos"])
+
+    def test_painel_arvore_com_busca(self):
+        self.cliente.get(f"/arvore?id={self.com_esim['id']}")
+        busca = self.contexto("arvore.html")["busca"]
+        self.assertTrue(busca["encontrado"])
+        self.assertEqual(busca["chave"], self.com_esim["id"])
+        self.assertIn(self.com_esim["id"], busca["caminho"][-1])
+
+        self.cliente.get("/arvore?id=10")  # id inválido (não tem 5 dígitos)
+        self.assertIsNone(self.contexto("arvore.html")["busca"])
+
+        self.cliente.get(f"/arvore?id={self.id_livre()}")  # id válido, mas inexistente
+        self.assertFalse(self.contexto("arvore.html")["busca"]["encontrado"])
 
     # ---------- Apoio ----------
 

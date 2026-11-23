@@ -4,7 +4,7 @@ import os
 import random
 import re
 
-from estruturas import ArvoreB, TabelaHashPaises
+from estruturas import ArvoreB, TabelaHashPaises, comparar_graus
 from servicos.pacotes import buscar_pacote, carregar_pacotes, listar_pacotes
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -237,8 +237,12 @@ def consultar_cobertura():
 #   clientes.html        -> clientes, pagina, total_paginas, metricas_arvore,
 #                           formulario, pacotes, status_opcoes
 #   cliente_detalhe.html -> cliente, pacote, pacotes, caminho, busca
+#   arvore.html          -> metricas_arvore, niveis, comparacao, busca, id_busca,
+#                           media_comparacoes_lista
 
 CLIENTES_POR_PAGINA = 50
+NIVEIS_DESENHADOS = 3          # níveis da Árvore B desenhados na página /arvore
+GRAUS_COMPARADOS = (2, 3, 5, 10)
 STATUS_CLIENTE = ("ativo", "inativo", "suspenso")
 REGEX_EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 ID_MINIMO, ID_MAXIMO = 10000, 99999  # ids de 5 dígitos
@@ -439,6 +443,39 @@ def associar_pacote(id_cliente):
     salvar_clientes()
     flash(mensagem, "success")
     return redirect(url_for("detalhar_cliente", id_cliente=id_cliente))
+
+
+@app.route("/arvore")
+def painel_arvore():
+    """
+    Instrumentação da Árvore B de clientes:
+      - métricas da árvore real (altura, nós, divisões, elementos, t);
+      - os primeiros níveis, para desenhar a estrutura;
+      - comparação de graus: a mesma base, na mesma ordem de cadastro, montada
+        com outros valores de t (a linha t = 3 coincide com a árvore real);
+      - busca opcional (?id=12345) mostrando o caminho percorrido.
+    """
+    id_busca = request.args.get("id", "").strip()
+    busca = None
+    if id_busca:
+        id_cliente = ler_id_cliente(id_busca)
+        if id_cliente is None:
+            flash("Informe um ID de cliente com 5 dígitos.", "warning")
+        else:
+            arvore_clientes.buscar(id_cliente)
+            busca = arvore_clientes.obter_metricas()["ultima_busca"]
+
+    registros = sorted(arvore_clientes.listar_em_ordem(), key=lambda r: r["ordem_cadastro"])
+    return render_template(
+        "arvore.html",
+        metricas_arvore=arvore_clientes.obter_metricas(),
+        niveis=arvore_clientes.listar_niveis(max_niveis=NIVEIS_DESENHADOS),
+        comparacao=comparar_graus(registros, graus=GRAUS_COMPARADOS),
+        busca=busca,
+        id_busca=id_busca,
+        # Referência: busca sequencial numa lista compara, em média, (n + 1) / 2 chaves.
+        media_comparacoes_lista=round((len(registros) + 1) / 2, 1),
+    )
 
 
 # Dados são carregados na inicialização, como exige o enunciado.
