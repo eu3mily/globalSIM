@@ -3,20 +3,31 @@ import json
 import os
 import re
 
-from estruturas import TabelaHashPaises
+from estruturas import ArvoreB, TabelaHashPaises
+from servicos.pacotes import carregar_pacotes
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CAMINHO_JSON = os.environ.get(
     "GLOBALSIM_PAISES_JSON",
     os.path.join(BASE_DIR, "arquivos", "paises.json"),
 )
+CAMINHO_CLIENTES = os.environ.get(
+    "GLOBALSIM_CLIENTES_JSON",
+    os.path.join(BASE_DIR, "arquivos", "clientes.json"),
+)
 CAMPOS = ("pais", "regiao", "operadora", "tecnologia")
 REGEX_CODIGO = re.compile(r"[A-Z]{2}")
+
+# Grau mínimo da Árvore B de clientes (convenção CLRS): de 2 a 5 chaves por nó.
+GRAU_MINIMO_CLIENTES = 3
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("GLOBALSIM_SECRET", "globalsim-dev")
 
 tabela_paises = TabelaHashPaises()
+arvore_clientes = ArvoreB(t=GRAU_MINIMO_CLIENTES)
+# Próximo valor de "ordem_cadastro"; atualizado em carregar_clientes().
+proxima_ordem_cadastro = 1
 
 
 # ---------- Persistência: JSON <-> Tabela Hash ----------
@@ -40,6 +51,53 @@ def salvar_dados():
     with open(temporario, "w", encoding="utf-8") as arquivo:
         json.dump(registros, arquivo, indent=4, ensure_ascii=False)
     os.replace(temporario, CAMINHO_JSON)
+
+
+# ---------- Persistência: JSON <-> Árvore B (clientes) ----------
+#
+# O clientes.json é gravado na ORDEM DE CADASTRO (campo "ordem_cadastro"), e não
+# ordenado por id. A inserção na Árvore B é determinística: reinserir na mesma
+# ordem reconstrói exatamente a mesma árvore (mesma altura, nós e divisões).
+# Gravar ordenado por id faria a carga inserir em ordem crescente, gerando uma
+# árvore mais alta e com nós pela metade.
+
+def carregar_clientes(caminho=None):
+    """Recria a Árvore B a partir do clientes.json. Sem arquivo, começa vazia."""
+    global arvore_clientes, proxima_ordem_cadastro
+    caminho = caminho or CAMINHO_CLIENTES
+    arvore_clientes = ArvoreB(t=GRAU_MINIMO_CLIENTES)
+    proxima_ordem_cadastro = 1
+    if not os.path.exists(caminho):
+        return
+    with open(caminho, "r", encoding="utf-8") as arquivo:
+        registros = json.load(arquivo)
+
+    # Ordena por segurança (arquivo editado à mão); quem não tem o campo vai ao fim.
+    registros.sort(key=lambda r: r.get("ordem_cadastro", float("inf")))
+    for registro in registros:
+        if "ordem_cadastro" not in registro:
+            registro["ordem_cadastro"] = proxima_ordem_cadastro
+        if not arvore_clientes.inserir(registro["id"], registro):
+            raise ValueError(f"clientes.json tem o id {registro['id']} repetido.")
+        proxima_ordem_cadastro = max(proxima_ordem_cadastro, registro["ordem_cadastro"] + 1)
+
+
+def salvar_clientes(caminho=None):
+    """Grava a Árvore B em disco na ordem de cadastro (gravação atômica)."""
+    caminho = caminho or CAMINHO_CLIENTES
+    registros = sorted(arvore_clientes.listar_em_ordem(), key=lambda r: r["ordem_cadastro"])
+    temporario = caminho + ".tmp"
+    with open(temporario, "w", encoding="utf-8") as arquivo:
+        json.dump(registros, arquivo, indent=4, ensure_ascii=False)
+    os.replace(temporario, caminho)
+
+
+def reservar_ordem_cadastro() -> int:
+    """Devolve a ordem de cadastro de um cliente novo e avança o contador."""
+    global proxima_ordem_cadastro
+    ordem = proxima_ordem_cadastro
+    proxima_ordem_cadastro += 1
+    return ordem
 
 
 # ---------- Validação e apoio às rotas ----------
@@ -164,6 +222,8 @@ def consultar_cobertura():
 
 # Dados são carregados na inicialização, como exige o enunciado.
 carregar_dados()
+carregar_pacotes()
+carregar_clientes()
 
 @app.route("/planejador", methods=["GET", "POST"])
 def planejador_roteiro():
