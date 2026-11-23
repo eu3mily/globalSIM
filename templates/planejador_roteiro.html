@@ -1,47 +1,149 @@
-<!-- templates/planejador_roteiro.html -->
 {% extends "base.html" %}
+{% block title %}Planejador de Viagem{% endblock %}
 {% block content %}
+<div class="mb-4">
+    <h3 class="fw-bold mb-1">Planejador de Viagem Inteligente</h3>
+    <p class="text-muted mb-0">Informe o roteiro. Com um cliente, o sistema verifica se o pacote atual serve a viagem e recomenda o ideal.</p>
+</div>
+
 <div class="card shadow-sm border-0 mb-4">
     <div class="card-body p-4">
-        <h4 class="card-title fw-bold text-primary">✈️ Planejador de Viagem Inteligente</h4>
-        <p class="text-muted">Informe os códigos dos países do seu roteiro separados por vírgula (ex: <code>BR, PT, ES, IT, JP</code>) para calcular a viabilidade de conectividade da sua viagem.</p>
-        
-        <form method="POST" action="{{ url_for('planejador_roteiro') }}">
-            <div class="input-group mb-3">
-                <input type="text" name="roteiro" class="form-control text-uppercase" placeholder="Ex: BR, PT, US" required>
-                <button class="btn btn-success px-4" type="submit">Analisar Roteiro</button>
+        <form method="POST" action="{{ url_for('planejador_roteiro') }}" class="row g-3">
+            <div class="col-md-6">
+                <label for="roteiro" class="form-label">Roteiro (códigos dos países)</label>
+                <input type="text" id="roteiro" name="roteiro" class="form-control text-uppercase gs-codigo"
+                       placeholder="ex.: BR, PT, ES, IT" required value="{{ formulario.roteiro }}">
+            </div>
+            <div class="col-md-3">
+                <label for="id_cliente" class="form-label">ID do cliente <span class="text-muted">(opcional)</span></label>
+                <input type="text" id="id_cliente" name="id_cliente" class="form-control gs-codigo"
+                       inputmode="numeric" maxlength="5" placeholder="ex.: 25613" value="{{ formulario.id_cliente }}">
+            </div>
+            <div class="col-md-1">
+                <label for="dias" class="form-label">Dias</label>
+                <input type="number" id="dias" name="dias" class="form-control" min="1" max="365" required value="{{ formulario.dias }}">
+            </div>
+            <div class="col-md-2">
+                <label for="perfil" class="form-label">Perfil de uso</label>
+                <select id="perfil" name="perfil" class="form-select">
+                    <option value="leve" {% if formulario.perfil == 'leve' %}selected{% endif %}>Leve (0,3 GB/dia)</option>
+                    <option value="moderado" {% if formulario.perfil == 'moderado' %}selected{% endif %}>Moderado (0,7 GB/dia)</option>
+                    <option value="intenso" {% if formulario.perfil == 'intenso' %}selected{% endif %}>Intenso (1,5 GB/dia)</option>
+                </select>
+            </div>
+            <div class="col-12">
+                <button class="btn btn-primary px-4" type="submit">Analisar roteiro</button>
             </div>
         </form>
-
-        {% if analise %}
-        <div class="mt-5">
-            <h5>Índice de Cobertura do Roteiro: 
-                <span class="badge {% if analise.indice_cobertura == 100 %}bg-success{% elif analise.indice_cobertura > 50 %}bg-warning text-dark{% else %}bg-danger{% endif %} fs-6">
-                    {{ analise.indice_cobertura }}%
-                </span>
-            </h5>
-            
-            <div class="progress mb-4" style="height: 12px;">
-                <div class="progress-bar {% if analise.indice_cobertura == 100 %}bg-success{% elif analise.indice_cobertura > 50 %}bg-warning{% else %}bg-danger{% endif %}" 
-                     role="progressbar" style="width: {{ analise.indice_cobertura }}%"></div>
-            </div>
-
-            <ul class="list-group shadow-sm">
-                {% for item in analise.destinos %}
-                <li class="list-group-item d-flex justify-content-between align-items-center">
-                    <div>
-                        <strong class="fs-5">{{ item.codigo }}</strong> - <span class="text-secondary">{{ item.nome }}</span>
-                    </div>
-                    {% if item.coberto %}
-                        <span class="badge bg-success rounded-pill px-3 py-2">Cobertura OK ({{ item.tecnologia }})</span>
-                    {% else %}
-                        <span class="badge bg-danger rounded-pill px-3 py-2">Sem Cobertura</span>
-                    {% endif %}
-                </li>
-                {% endfor %}
-            </ul>
-        </div>
-        {% endif %}
     </div>
 </div>
+
+{% for erro in erros %}
+    <div class="alert alert-danger">{{ erro }}</div>
+{% endfor %}
+
+{% if analise %}
+    {% if analise.aviso_cliente %}
+        <div class="alert alert-warning">{{ analise.aviso_cliente }}</div>
+    {% endif %}
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body p-4">
+            <h5 class="fw-bold mb-3">Destinos</h5>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>Código</th><th>País</th><th>Região</th><th>Tecnologia</th><th>Cobertura</th></tr></thead>
+                    <tbody>
+                    {% for d in analise.destinos %}
+                        <tr>
+                            <td class="gs-codigo">{{ d.codigo }}</td>
+                            <td>{{ d.nome }}</td>
+                            <td>{{ d.regiao or '—' }}</td>
+                            <td>{{ d.tecnologia }}</td>
+                            <td>{% if d.coberto %}<span class="badge bg-success">coberto</span>{% else %}<span class="badge bg-danger">fora de área</span>{% endif %}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 h-100"><div class="card-body">
+                <div class="text-muted small">Cobertura do roteiro</div>
+                <div class="fs-3 fw-bold">{{ analise.cobertura_pct }}%</div>
+            </div></div>
+        </div>
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 h-100"><div class="card-body">
+                <div class="text-muted small">Compatibilidade com o pacote atual</div>
+                <div class="fs-3 fw-bold">{% if analise.compatibilidade_pct is not none %}{{ analise.compatibilidade_pct }}%{% else %}—{% endif %}</div>
+                {% if analise.compatibilidade_pct is none %}<div class="small text-muted">Informe um cliente para medir.</div>{% endif %}
+            </div></div>
+        </div>
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 h-100"><div class="card-body">
+                <div class="text-muted small">Índice de Roteiro (0 a 100)</div>
+                <div class="fs-3 fw-bold">{{ analise.indice }}</div>
+                <div class="small text-muted">
+                    Cobertura {{ (analise.pesos.cobertura * 100)|round|int }}%
+                    {% if analise.compatibilidade_pct is not none %}· compatibilidade {{ (analise.pesos.compatibilidade * 100)|round|int }}%{% endif %}
+                    · tecnologia {{ (analise.pesos.tecnologia * 100)|round|int }}% (média {{ analise.tecnologia_pct }}%)
+                </div>
+            </div></div>
+        </div>
+    </div>
+
+    {% if analise.cliente %}
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body p-4">
+            <h5 class="fw-bold mb-2">Cliente #{{ analise.cliente.id }} — {{ analise.cliente.nome }}</h5>
+            <p class="mb-3">Pacote atual: <strong>{% if analise.pacote_atual %}{{ analise.pacote_atual.nome }}{% else %}nenhum{% endif %}</strong></p>
+            {% if analise.busca %}
+                <h6 class="text-muted fw-bold">Caminho na Árvore B</h6>
+                {% with busca = analise.busca %}{% include "_caminho_busca.html" %}{% endwith %}
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body p-4">
+            <h5 class="fw-bold mb-3">Recomendação de pacotes</h5>
+            <p class="text-muted small">Consumo estimado: {{ analise.consumo_gb }} GB para {{ analise.dias }} dias ({{ analise.perfil }}). Destinos fora de área não entram na recomendação.</p>
+
+            {% if analise.sem_regioes %}
+                <div class="alert alert-warning mb-0">Nenhum destino está coberto pela rede: não há pacote para recomendar.</div>
+            {% elif analise.recomendacao %}
+                <h6 class="fw-bold">Melhor combinação</h6>
+                <ul class="mb-2">
+                {% for p in analise.recomendacao.pacotes %}
+                    <li>{{ p.nome }} ({{ p.dados_gb }} GB, {{ p.validade_dias }} dias) — R$ {{ "%.2f"|format(p.preco)|replace('.', ',') }}</li>
+                {% endfor %}
+                </ul>
+                <p class="mb-3">Total: <strong>R$ {{ "%.2f"|format(analise.recomendacao.preco_total)|replace('.', ',') }}</strong> · {{ analise.recomendacao.dados_total }} GB</p>
+
+                {% if analise.pacote_unico %}
+                <p class="mb-0">Melhor pacote único: <strong>{{ analise.pacote_unico.pacotes[0].nome }}</strong> — R$ {{ "%.2f"|format(analise.pacote_unico.preco_total)|replace('.', ',') }}.
+                    {% if analise.recomendacao.pacotes|length > 1 and analise.recomendacao.preco_total < analise.pacote_unico.preco_total %}
+                        A combinação economiza R$ {{ "%.2f"|format(analise.pacote_unico.preco_total - analise.recomendacao.preco_total)|replace('.', ',') }}.
+                    {% endif %}
+                </p>
+                {% endif %}
+            {% else %}
+                <div class="alert alert-danger mb-0">Nenhuma combinação atende este roteiro. Verifique se a viagem passa de 30 dias ou se algum destino não tem cobertura.</div>
+            {% endif %}
+
+            {% if analise.cliente and analise.pacote_unico %}
+            <form method="POST" action="{{ url_for('associar_pacote', id_cliente=analise.cliente.id) }}" class="mt-4">
+                <input type="hidden" name="pacote" value="{{ analise.pacote_unico.pacotes[0].codigo }}">
+                <button class="btn btn-success" type="submit">Aplicar pacote recomendado ao cliente</button>
+                <span class="small text-muted ms-2">Altera o pacote do cliente na Árvore B e salva em clientes.json.</span>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+{% endif %}
 {% endblock %}

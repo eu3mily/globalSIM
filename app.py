@@ -5,7 +5,8 @@ import random
 import re
 
 from estruturas import ArvoreB, TabelaHashPaises, comparar_graus
-from servicos.pacotes import buscar_pacote, carregar_pacotes, listar_pacotes
+from servicos.pacotes import buscar_pacote, carregar_pacotes, listar_pacotes, pacote_cobre
+from servicos.planejador import analisar_roteiro
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CAMINHO_JSON = os.environ.get(
@@ -483,46 +484,97 @@ def painel_arvore():
 
 
 # Dados são carregados na inicialização, como exige o enunciado.
-carregar_dados()
-carregar_pacotes()
-carregar_clientes()
+# ---------- Consulta integrada e Planejador ----------
+
+@app.route("/consulta", methods=["GET", "POST"])
+def consulta_integrada():
+    """Cliente (Árvore B) + país de destino (Tabela Hash) + pacote do cliente.
+    É só consulta: não altera dados, então segue o padrão da /cobertura."""
+    contexto = {
+        "pesquisado": False, "id_digitado": "", "codigo_digitado": "",
+        "erros": [], "avisos": [], "cliente": None, "pacote": None,
+        "pais": None, "pacote_cobre": False, "caminho": [], "busca": None,
+    }
+    if request.method == "POST":
+        contexto["pesquisado"] = True
+        contexto["id_digitado"] = request.form.get("id_cliente", "").strip()
+        contexto["codigo_digitado"] = request.form.get("codigo", "").strip().upper()
+        erros, avisos = contexto["erros"], contexto["avisos"]
+
+        # 1. Árvore B: cliente e o caminho percorrido pela busca.
+        id_cliente = ler_id_cliente(contexto["id_digitado"])
+        if id_cliente is None:
+            erros.append("ID do cliente inválido: informe 5 dígitos (10000 a 99999).")
+        else:
+            cliente = arvore_clientes.buscar(id_cliente)
+            busca = arvore_clientes.obter_metricas()["ultima_busca"]
+            contexto["busca"] = busca
+            contexto["caminho"] = busca["caminho"]
+            if cliente is None:
+                erros.append(f"Cliente {id_cliente} não encontrado na Árvore B.")
+            else:
+                contexto["cliente"] = cliente
+                contexto["pacote"] = buscar_pacote(cliente["pacote"])
+                if cliente["status"] != "ativo":
+                    avisos.append(f"Cliente com status {cliente['status']}.")
+                if contexto["pacote"] is None:
+                    avisos.append("Cliente sem pacote associado.")
+
+        # 2. Tabela Hash: o país de destino.
+        codigo = contexto["codigo_digitado"]
+        if not codigo:
+            erros.append("Informe o código do país de destino.")
+        else:
+            pais = tabela_paises.buscar(codigo)
+            if pais is None:
+                erros.append(f"O país {codigo} não tem cobertura cadastrada.")
+            contexto["pais"] = pais
+
+        # 3. Veredito: o pacote do cliente cobre a região do destino?
+        if contexto["pais"] and contexto["pacote"]:
+            contexto["pacote_cobre"] = pacote_cobre(contexto["pacote"], contexto["pais"]["regiao"])
+
+    return render_template("consulta.html", **contexto)
+
 
 @app.route("/planejador", methods=["GET", "POST"])
 def planejador_roteiro():
+    """Lê o formulário, chama o serviço servicos/planejador.py e renderiza o resultado.
+    A aplicação do pacote recomendado é feita pela rota associar_pacote."""
+    formulario = {"roteiro": "", "id_cliente": "", "dias": "", "perfil": "moderado"}
+    erros = []
     analise = None
     if request.method == "POST":
-        roteiro_str = request.form.get("roteiro", "")
-        # Limpa e separa os códigos digitados pelo usuário
-        destinos_raw = [d.strip().upper() for d in roteiro_str.split(",") if d.strip()]
-        total = len(destinos_raw)
-        cobertos = 0
-        destinos_processados = []
+        formulario["roteiro"] = request.form.get("roteiro", "").strip()
+        formulario["id_cliente"] = request.form.get("id_cliente", "").strip()
+        formulario["dias"] = request.form.get("dias", "").strip()
+        formulario["perfil"] = request.form.get("perfil", "moderado").strip()
 
-        # Faz a busca na Tabela Hash (O(1)) para cada país do roteiro
-        for cod in destinos_raw:
-            info = tabela_paises.buscar(cod)
-            if info:
-                cobertos += 1
-                destinos_processados.append({
-                    "codigo": cod, 
-                    "nome": info["pais"], 
-                    "coberto": True, 
-                    "tecnologia": info["tecnologia"]
-                })
-            else:
-                destinos_processados.append({
-                    "codigo": cod, 
-                    "nome": "Destino Fora de Área", 
-                    "coberto": False, 
-                    "tecnologia": "N/A"
-                })
+        id_cliente = None
+        if formulario["id_cliente"]:
+            id_cliente = ler_id_cliente(formulario["id_cliente"])
+            if id_cliente is None:
+                erros.append("ID do cliente inválido: informe 5 dígitos ou deixe em branco.")
+        if not formulario["dias"].isdigit():
+            erros.append("Informe a duração da viagem em dias (número inteiro).")
 
-        # Calcula a porcentagem do roteiro que tem internet
-        indice = round((cobertos / total) * 100, 1) if total > 0 else 0
-        analise = {"destinos": destinos_processados, "indice_cobertura": indice}
-        
-    # Renderiza o arquivo com o nome exato que você escolheu
-    return render_template("planejador_roteiro.html", analise=analise)
+        if not erros:
+            analise = analisar_roteiro(
+                tabela_paises, arvore_clientes, formulario["roteiro"],
+                id_cliente, int(formulario["dias"]), formulario["perfil"],
+            )
+            if "erro" in analise:
+                erros.append(analise["erro"])
+                analise = None
+
+    return render_template("planejador_roteiro.html", analise=analise, formulario=formulario, erros=erros)
+
+
+# ---------- Carregamento inicial (depois das rotas) ----------
+
+carregar_dados()
+carregar_pacotes()
+carregar_clientes()
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)

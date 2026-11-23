@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Consulta Integrada{% endblock %}
+{% block content %}
+<div class="mb-4">
+    <h3 class="fw-bold mb-1">Consulta integrada</h3>
+    <p class="text-muted mb-0">Cruza o cliente (Árvore B) com o país de destino (Tabela Hash) e informa se o pacote do cliente atende a viagem.</p>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-4">
+        <form method="POST" action="{{ url_for('consulta_integrada') }}" class="row g-3 align-items-end">
+            <div class="col-md-5">
+                <label for="id_cliente" class="form-label">ID do cliente</label>
+                <input type="text" id="id_cliente" name="id_cliente" class="form-control gs-codigo"
+                       placeholder="ex.: 25613" inputmode="numeric" maxlength="5" required
+                       value="{{ id_digitado }}">
+            </div>
+            <div class="col-md-4">
+                <label for="codigo" class="form-label">País de destino</label>
+                <input type="text" id="codigo" name="codigo" class="form-control text-uppercase gs-codigo"
+                       placeholder="ex.: IT, BR" maxlength="2" pattern="[A-Za-z]{2}" required
+                       value="{{ codigo_digitado }}">
+            </div>
+            <div class="col-md-3">
+                <button class="btn btn-primary w-100" type="submit">Consultar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if pesquisado %}
+    {% for erro in erros %}
+        <div class="alert alert-danger">{{ erro }}</div>
+    {% endfor %}
+    {% for aviso in avisos %}
+        <div class="alert alert-warning">{{ aviso }}</div>
+    {% endfor %}
+
+    {% if busca %}
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body p-4">
+            <h5 class="fw-bold mb-3">1. ÁRVORE B</h5>
+            {% if cliente %}
+            <dl class="row mb-3">
+                <dt class="col-sm-3">Cliente</dt><dd class="col-sm-9">{{ cliente.nome }} <span class="gs-codigo text-muted">#{{ cliente.id }}</span></dd>
+                <dt class="col-sm-3">Status</dt><dd class="col-sm-9">{{ cliente.status }}</dd>
+                <dt class="col-sm-3">eSIM</dt><dd class="col-sm-9 gs-codigo">{{ cliente.esim or 'sem eSIM' }}</dd>
+                <dt class="col-sm-3">Pacote</dt>
+                <dd class="col-sm-9">{% if pacote %}{{ pacote.nome }} <span class="text-muted">({{ pacote.regioes|join(', ') }})</span>{% else %}sem pacote{% endif %}</dd>
+            </dl>
+            {% endif %}
+            {% with busca = busca %}{% include "_caminho_busca.html" %}{% endwith %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if pais %}
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body p-4">
+            <h5 class="fw-bold mb-3">2. TABELA HASH</h5>
+            <dl class="row mb-0">
+                <dt class="col-sm-3">País</dt><dd class="col-sm-9">{{ pais.pais }} <span class="gs-codigo text-muted">({{ pais.codigo }})</span></dd>
+                <dt class="col-sm-3">Região</dt><dd class="col-sm-9">{{ pais.regiao }}</dd>
+                <dt class="col-sm-3">Operadora</dt><dd class="col-sm-9">{{ pais.operadora }}</dd>
+                <dt class="col-sm-3">Tecnologia</dt><dd class="col-sm-9"><span class="badge bg-success">{{ pais.tecnologia }}</span></dd>
+            </dl>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if cliente and pais %}
+        {% if not pacote %}
+            <div class="alert alert-warning">Sem pacote associado: não há como verificar a cobertura da viagem.</div>
+        {% elif pacote_cobre %}
+            <div class="alert alert-success border-0 shadow-sm">
+                <strong>🟢 Viagem atendida.</strong> O pacote <strong>{{ pacote.nome }}</strong> cobre a região {{ pais.regiao }}.
+            </div>
+        {% else %}
+            <div class="alert alert-danger border-0 shadow-sm">
+                <strong>🔴 Viagem não atendida.</strong> O pacote <strong>{{ pacote.nome }}</strong> não cobre a região {{ pais.regiao }}.
+                Use o <a href="{{ url_for('planejador_roteiro') }}">Planejador de Viagem</a> para ver uma recomendação.
+            </div>
+        {% endif %}
+    {% endif %}
+{% endif %}
+{% endblock %}
