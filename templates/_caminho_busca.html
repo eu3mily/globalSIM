@@ -1,0 +1,21 @@
+{# Caminho da busca na Árvore B: raiz → ... → nó onde a busca parou.
+   Espera 'busca' (chave, encontrado, nos_visitados, comparacoes, caminho). #}
+{% set caminho = busca.caminho %}
+<div class="gs-caminho d-flex flex-wrap align-items-center gap-2">
+    {% for no in caminho %}
+        {% set ultimo = loop.last %}
+        <div class="gs-no {% if ultimo and busca.encontrado %}gs-no-achado{% elif ultimo %}gs-no-falha{% endif %}">
+            <div class="gs-no-nivel">{% if loop.first %}raiz{% else %}nível {{ loop.index }}{% endif %}</div>
+            <div class="d-flex gap-1 flex-wrap">
+                {% for chave in no %}
+                    <span class="gs-chave {% if chave == busca.chave %}gs-chave-alvo{% endif %}">{{ chave }}</span>
+                {% endfor %}
+            </div>
+        </div>
+        {% if not loop.last %}<span class="gs-seta" aria-hidden="true">→</span>{% endif %}
+    {% endfor %}
+</div>
+<p class="small text-muted mt-2 mb-0">
+    {{ busca.nos_visitados }} nó(s) visitado(s) · {{ busca.comparacoes }} comparação(ões) ·
+    {% if busca.encontrado %}chave <strong>{{ busca.chave }}</strong> encontrada{% else %}chave {{ busca.chave }} não encontrada{% endif %}
+</p>
