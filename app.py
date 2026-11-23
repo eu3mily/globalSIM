@@ -150,7 +150,11 @@ def exibir_paises(formulario=None, status=200):
 
 @app.route("/")
 def index():
-    return render_template("index.html", metricas=tabela_paises.obter_metricas())
+    return render_template(
+        "index.html",
+        metricas=tabela_paises.obter_metricas(),
+        metricas_arvore=arvore_clientes.obter_metricas(),
+    )
 
 
 @app.route("/paises")
