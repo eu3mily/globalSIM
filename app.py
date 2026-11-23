@@ -1,10 +1,11 @@
 from flask import Flask, flash, redirect, render_template, request, url_for
 import json
 import os
+import random
 import re
 
 from estruturas import ArvoreB, TabelaHashPaises
-from servicos.pacotes import carregar_pacotes
+from servicos.pacotes import buscar_pacote, carregar_pacotes, listar_pacotes
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CAMINHO_JSON = os.environ.get(
@@ -26,6 +27,9 @@ app.secret_key = os.environ.get("GLOBALSIM_SECRET", "globalsim-dev")
 
 tabela_paises = TabelaHashPaises()
 arvore_clientes = ArvoreB(t=GRAU_MINIMO_CLIENTES)
+# Índice secundário eSIM -> id do cliente, com a Tabela Hash da Etapa 1.
+# Garante eSIMs únicos em O(1) médio, sem percorrer todos os clientes.
+indice_esims = TabelaHashPaises()
 # Próximo valor de "ordem_cadastro"; atualizado em carregar_clientes().
 proxima_ordem_cadastro = 1
 
@@ -62,10 +66,12 @@ def salvar_dados():
 # árvore mais alta e com nós pela metade.
 
 def carregar_clientes(caminho=None):
-    """Recria a Árvore B a partir do clientes.json. Sem arquivo, começa vazia."""
-    global arvore_clientes, proxima_ordem_cadastro
+    """Recria a Árvore B (e o índice de eSIMs) a partir do clientes.json.
+    Sem arquivo, começa vazia."""
+    global arvore_clientes, indice_esims, proxima_ordem_cadastro
     caminho = caminho or CAMINHO_CLIENTES
     arvore_clientes = ArvoreB(t=GRAU_MINIMO_CLIENTES)
+    indice_esims = TabelaHashPaises()
     proxima_ordem_cadastro = 1
     if not os.path.exists(caminho):
         return
@@ -79,6 +85,10 @@ def carregar_clientes(caminho=None):
             registro["ordem_cadastro"] = proxima_ordem_cadastro
         if not arvore_clientes.inserir(registro["id"], registro):
             raise ValueError(f"clientes.json tem o id {registro['id']} repetido.")
+        if registro.get("esim"):
+            if indice_esims.buscar(registro["esim"]) is not None:
+                raise ValueError(f"clientes.json tem o eSIM {registro['esim']} repetido.")
+            indice_esims.inserir(registro["esim"], {"id": registro["id"]})
         proxima_ordem_cadastro = max(proxima_ordem_cadastro, registro["ordem_cadastro"] + 1)
 
 
@@ -218,6 +228,217 @@ def consultar_cobertura():
         pesquisado=pesquisado,
         codigo_busca=codigo_busca,
     )
+
+
+# ---------- Clientes ----------
+#
+# Toda consulta de cliente passa pela Árvore B (arvore_clientes). Contrato com os
+# templates do Membro 3:
+#   clientes.html        -> clientes, pagina, total_paginas, metricas_arvore,
+#                           formulario, pacotes, status_opcoes
+#   cliente_detalhe.html -> cliente, pacote, pacotes, caminho, busca
+
+CLIENTES_POR_PAGINA = 50
+STATUS_CLIENTE = ("ativo", "inativo", "suspenso")
+REGEX_EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+ID_MINIMO, ID_MAXIMO = 10000, 99999  # ids de 5 dígitos
+
+
+def ler_id_cliente(texto):
+    """Converte o id digitado em int. Devolve None se não for um id válido."""
+    texto = (texto or "").strip()
+    if not texto.isdigit():
+        return None
+    id_cliente = int(texto)
+    return id_cliente if ID_MINIMO <= id_cliente <= ID_MAXIMO else None
+
+
+def gerar_id_livre():
+    """Sorteia um id de 5 dígitos que ainda não está na Árvore B."""
+    if len(arvore_clientes) >= ID_MAXIMO - ID_MINIMO + 1:
+        raise RuntimeError("Não há mais ids de 5 dígitos disponíveis.")
+    while True:
+        candidato = random.randint(ID_MINIMO, ID_MAXIMO)
+        if arvore_clientes.buscar(candidato) is None:
+            return candidato
+
+
+def gerar_esim_livre():
+    """Sorteia um eSIM (ESIM-xxxxx) que ainda não está no índice de eSIMs."""
+    while True:
+        candidato = f"ESIM-{random.randint(10000, 99999)}"
+        if indice_esims.buscar(candidato) is None:
+            return candidato
+
+
+def ler_formulario_cliente(form):
+    return {
+        "id": form.get("id", "").strip(),
+        "nome": " ".join(form.get("nome", "").split()),
+        "email": form.get("email", "").strip().lower(),
+        "status": form.get("status", "").strip().lower(),
+        "pacote": form.get("pacote", "").strip(),
+    }
+
+
+def validar_cliente(dados, tem_esim):
+    """Valida nome, e-mail, status e pacote. 'tem_esim': o cliente já possui eSIM."""
+    erros = []
+    if len(dados["nome"]) < 3:
+        erros.append("O nome deve ter pelo menos 3 caracteres.")
+    if not REGEX_EMAIL.fullmatch(dados["email"]):
+        erros.append("Informe um e-mail válido (ex.: maria@email.com).")
+    if dados["status"] not in STATUS_CLIENTE:
+        erros.append("Status deve ser ativo, inativo ou suspenso.")
+    if dados["pacote"] and buscar_pacote(dados["pacote"]) is None:
+        erros.append(f"Pacote {dados['pacote']} não existe.")
+    if dados["status"] == "ativo" and not tem_esim and not dados["pacote"]:
+        erros.append("Cliente ativo precisa de eSIM: escolha um pacote para associar.")
+    return erros
+
+
+def exibir_clientes(formulario=None, status=200):
+    registros = arvore_clientes.listar_em_ordem()  # percurso em ordem: já sai ordenado por id
+    total_paginas = max(1, -(-len(registros) // CLIENTES_POR_PAGINA))
+    pagina = min(max(request.args.get("pagina", 1, type=int), 1), total_paginas)
+    inicio = (pagina - 1) * CLIENTES_POR_PAGINA
+    html = render_template(
+        "clientes.html",
+        clientes=registros[inicio:inicio + CLIENTES_POR_PAGINA],
+        pagina=pagina,
+        total_paginas=total_paginas,
+        total_clientes=len(registros),
+        metricas_arvore=arvore_clientes.obter_metricas(),
+        formulario=formulario,
+        pacotes=listar_pacotes(),
+        status_opcoes=STATUS_CLIENTE,
+    )
+    return html, status
+
+
+@app.route("/clientes")
+def listar_clientes():
+    return exibir_clientes()
+
+
+@app.route("/clientes/buscar")
+def buscar_cliente():
+    """Formulário 'buscar por ID' da listagem (GET: não altera dados)."""
+    id_cliente = ler_id_cliente(request.args.get("id"))
+    if id_cliente is None:
+        flash("Informe um ID de cliente com 5 dígitos.", "warning")
+        return redirect(url_for("listar_clientes"))
+    return redirect(url_for("detalhar_cliente", id_cliente=id_cliente))
+
+
+@app.route("/clientes/novo", methods=["GET", "POST"])
+def criar_cliente():
+    acao = url_for("criar_cliente")
+    titulo = "Cadastrar cliente"
+    if request.method == "GET":
+        return exibir_clientes(contexto_formulario(titulo, acao, {"status": "ativo"}))
+
+    dados = ler_formulario_cliente(request.form)
+    erros = validar_cliente(dados, tem_esim=False)
+    if dados["id"]:
+        id_cliente = ler_id_cliente(dados["id"])
+        if id_cliente is None:
+            erros.append("O ID deve ter 5 dígitos (10000 a 99999) ou ficar em branco.")
+        elif arvore_clientes.buscar(id_cliente) is not None:
+            erros.append(f"Já existe um cliente com o ID {id_cliente}.")
+    if erros:
+        return exibir_clientes(contexto_formulario(titulo, acao, dados, erros), 400)
+
+    id_cliente = ler_id_cliente(dados["id"]) if dados["id"] else gerar_id_livre()
+    pacote = int(dados["pacote"]) if dados["pacote"] else None
+    esim = gerar_esim_livre() if pacote else None
+    cliente = {
+        "id": id_cliente,
+        "nome": dados["nome"],
+        "email": dados["email"],
+        "esim": esim,
+        "pacote": pacote,
+        "status": dados["status"],
+        "ordem_cadastro": reservar_ordem_cadastro(),
+    }
+    arvore_clientes.inserir(id_cliente, cliente)
+    if esim:
+        indice_esims.inserir(esim, {"id": id_cliente})
+    salvar_clientes()
+    flash(f"Cliente {cliente['nome']} cadastrado com o ID {id_cliente}.", "success")
+    return redirect(url_for("detalhar_cliente", id_cliente=id_cliente))
+
+
+@app.route("/clientes/<int:id_cliente>")
+def detalhar_cliente(id_cliente):
+    cliente = arvore_clientes.buscar(id_cliente)
+    busca = arvore_clientes.obter_metricas()["ultima_busca"]  # caminho desta busca
+    if cliente is None:
+        flash(f"Cliente {id_cliente} não encontrado "
+              f"({busca['nos_visitados']} nós visitados na Árvore B).", "danger")
+        return redirect(url_for("listar_clientes"))
+    return render_template(
+        "cliente_detalhe.html",
+        cliente=cliente,
+        pacote=buscar_pacote(cliente["pacote"]),
+        pacotes=listar_pacotes(),
+        caminho=busca["caminho"],
+        busca=busca,
+    )
+
+
+@app.route("/clientes/<int:id_cliente>/editar", methods=["GET", "POST"])
+def editar_cliente(id_cliente):
+    atual = arvore_clientes.buscar(id_cliente)
+    if atual is None:
+        flash("Cliente não encontrado.", "danger")
+        return redirect(url_for("listar_clientes"))
+
+    titulo = f"Editar cliente {id_cliente}"
+    acao = url_for("editar_cliente", id_cliente=id_cliente)
+    if request.method == "GET":
+        return exibir_clientes(contexto_formulario(titulo, acao, atual))
+
+    # id, eSIM, pacote e ordem de cadastro não mudam aqui (eSIM/pacote: rota associar).
+    dados = ler_formulario_cliente(request.form)
+    dados["pacote"] = ""
+    erros = validar_cliente(dados, tem_esim=bool(atual["esim"]))
+    if erros:
+        dados.update(id=id_cliente, esim=atual["esim"], pacote=atual["pacote"])
+        return exibir_clientes(contexto_formulario(titulo, acao, dados, erros), 400)
+
+    atualizado = dict(atual, nome=dados["nome"], email=dados["email"], status=dados["status"])
+    arvore_clientes.atualizar(id_cliente, atualizado)
+    salvar_clientes()
+    flash(f"Dados do cliente {id_cliente} atualizados.", "info")
+    return redirect(url_for("detalhar_cliente", id_cliente=id_cliente))
+
+
+@app.route("/clientes/<int:id_cliente>/associar", methods=["POST"])
+def associar_pacote(id_cliente):
+    """Associa um pacote ao cliente. Se ele ainda não tem eSIM, gera um e o ativa."""
+    atual = arvore_clientes.buscar(id_cliente)
+    if atual is None:
+        flash("Cliente não encontrado.", "danger")
+        return redirect(url_for("listar_clientes"))
+
+    pacote = buscar_pacote(request.form.get("pacote"))
+    if pacote is None:
+        flash("Escolha um pacote válido.", "danger")
+        return redirect(url_for("detalhar_cliente", id_cliente=id_cliente))
+
+    atualizado = dict(atual, pacote=pacote["codigo"])
+    mensagem = f"Pacote {pacote['nome']} associado ao cliente {id_cliente}."
+    if not atual["esim"]:
+        atualizado["esim"] = gerar_esim_livre()
+        atualizado["status"] = "ativo"
+        indice_esims.inserir(atualizado["esim"], {"id": id_cliente})
+        mensagem += f" eSIM {atualizado['esim']} gerado e cliente ativado."
+
+    arvore_clientes.atualizar(id_cliente, atualizado)
+    salvar_clientes()
+    flash(mensagem, "success")
+    return redirect(url_for("detalhar_cliente", id_cliente=id_cliente))
 
 
 # Dados são carregados na inicialização, como exige o enunciado.
