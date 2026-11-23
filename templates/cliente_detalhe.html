@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Cliente {{ cliente.id }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <h3 class="mb-0">{{ cliente.nome }} <span class="text-muted fs-5 gs-codigo">#{{ cliente.id }}</span></h3>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" href="{{ url_for('listar_clientes') }}">Voltar</a>
+        <a class="btn btn-primary" href="{{ url_for('editar_cliente', id_cliente=cliente.id) }}">Editar</a>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <h6 class="text-muted fw-bold mb-3">Dados do cliente</h6>
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">ID</dt><dd class="col-sm-8 gs-codigo">{{ cliente.id }}</dd>
+                    <dt class="col-sm-4">E-mail</dt><dd class="col-sm-8">{{ cliente.email }}</dd>
+                    <dt class="col-sm-4">Status</dt>
+                    <dd class="col-sm-8">
+                        <span class="badge {% if cliente.status == 'ativo' %}bg-success{% elif cliente.status == 'suspenso' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ cliente.status }}</span>
+                    </dd>
+                    <dt class="col-sm-4">eSIM</dt><dd class="col-sm-8 gs-codigo">{{ cliente.esim or 'sem eSIM' }}</dd>
+                    <dt class="col-sm-4">Cadastro nº</dt><dd class="col-sm-8">{{ cliente.ordem_cadastro }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <h6 class="text-muted fw-bold mb-3">Pacote contratado</h6>
+                {% if pacote %}
+                    <p class="mb-1 fw-semibold">{{ pacote.codigo }} · {{ pacote.nome }}</p>
+                    <p class="small text-muted mb-1">
+                        {{ pacote.dados_gb }} GB · {{ pacote.validade_dias }} dias ·
+                        R$ {{ "%.2f"|format(pacote.preco)|replace('.', ',') }}
+                    </p>
+                    <p class="small mb-3">Regiões:
+                        {% for r in pacote.regioes %}
+                            <span class="badge bg-light text-dark border">{{ 'Todas' if r == '*' else r }}</span>
+                        {% endfor %}
+                    </p>
+                {% else %}
+                    <p class="text-muted">Nenhum pacote associado.</p>
+                {% endif %}
+
+                {# Associação: só POST. A rota gera o eSIM se faltar e ativa o cliente. #}
+                <form method="POST" action="{{ url_for('associar_pacote', id_cliente=cliente.id) }}" class="d-flex gap-2">
+                    <select name="pacote" class="form-select" aria-label="Pacote a associar" required>
+                        {% for p in pacotes %}
+                            <option value="{{ p.codigo }}" {% if cliente.pacote == p.codigo %}selected{% endif %}>
+                                {{ p.codigo }} · {{ p.nome }} ({{ p.dados_gb }} GB)
+                            </option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-primary text-nowrap">Associar</button>
+                </form>
+                {% if not cliente.esim %}
+                    <div class="form-text">Sem eSIM: ao associar, o sistema gera um eSIM e ativa o cliente.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-body">
+        <h6 class="text-muted fw-bold mb-1">Caminho da busca na Árvore B</h6>
+        <p class="small text-muted">Do nó raiz até o nó onde o ID {{ cliente.id }} foi encontrado.</p>
+        {% if busca %}
+            {% include "_caminho_busca.html" %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
