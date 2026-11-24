@@ -4,7 +4,7 @@ import os
 import random
 import re
 
-from estruturas import ArvoreB, TabelaHashPaises, comparar_graus
+from estruturas import ArvoreB, Grafo, TabelaHashPaises, comparar_graus
 from servicos.pacotes import buscar_pacote, carregar_pacotes, listar_pacotes, pacote_cobre
 from servicos.planejador import analisar_roteiro
 
@@ -16,6 +16,10 @@ CAMINHO_JSON = os.environ.get(
 CAMINHO_CLIENTES = os.environ.get(
     "GLOBALSIM_CLIENTES_JSON",
     os.path.join(BASE_DIR, "arquivos", "clientes.json"),
+)
+CAMINHO_REDE = os.environ.get(
+    "GLOBALSIM_REDE_JSON",
+    os.path.join(BASE_DIR, "arquivos", "rede.json"),
 )
 CAMPOS = ("pais", "regiao", "operadora", "tecnologia")
 REGEX_CODIGO = re.compile(r"[A-Z]{2}")
@@ -33,6 +37,8 @@ arvore_clientes = ArvoreB(t=GRAU_MINIMO_CLIENTES)
 indice_esims = TabelaHashPaises()
 # Próximo valor de "ordem_cadastro"; atualizado em carregar_clientes().
 proxima_ordem_cadastro = 1
+# Etapa 3: rede internacional (Grafo ponderado); recriado em carregar_rede().
+grafo_rede = Grafo()
 
 
 # ---------- Persistência: JSON <-> Tabela Hash ----------
@@ -101,6 +107,26 @@ def salvar_clientes(caminho=None):
     with open(temporario, "w", encoding="utf-8") as arquivo:
         json.dump(registros, arquivo, indent=4, ensure_ascii=False)
     os.replace(temporario, caminho)
+
+
+# ---------- Persistência: JSON <-> Grafo (rede) ----------
+
+def carregar_rede(caminho=None):
+    """Recria o Grafo a partir do rede.json. Só entram países da Tabela Hash,
+    por isso deve ser chamada DEPOIS de carregar_dados()."""
+    global grafo_rede
+    grafo_rede = Grafo()
+    avisos = grafo_rede.carregar_json(
+        caminho or CAMINHO_REDE,
+        codigos_validos=lambda codigo: tabela_paises.buscar(codigo) is not None,
+    )
+    for aviso in avisos:
+        print("[rede]", aviso)
+
+
+def salvar_rede(caminho=None):
+    """Grava o Grafo em disco (gravação atômica, como o clientes.json)."""
+    grafo_rede.salvar_json(caminho or CAMINHO_REDE)
 
 
 def reservar_ordem_cadastro() -> int:
@@ -178,6 +204,8 @@ def criar_pais():
 
     tabela_paises.inserir(dados["codigo"], dados)
     salvar_dados()
+    grafo_rede.adicionar_vertice(dados["codigo"])  # país novo entra na rede (sem conexões)
+    salvar_rede()
     flash(f"País {dados['pais']} ({dados['codigo']}) cadastrado com sucesso.", "success")
     return redirect(url_for("listar_paises"))
 
@@ -212,6 +240,8 @@ def remover_pais(codigo):
     codigo = codigo.upper()
     if tabela_paises.remover(codigo):
         salvar_dados()
+        grafo_rede.remover_vertice(codigo)  # remove o vértice e todas as conexões dele
+        salvar_rede()
         flash(f"País {codigo} removido.", "success")
     else:
         flash("Não foi possível remover: código inexistente.", "danger")
@@ -575,6 +605,13 @@ def planejador_roteiro():
 carregar_dados()
 carregar_pacotes()
 carregar_clientes()
+carregar_rede()  # depois de carregar_dados(): a rede consulta a Tabela Hash
+
+# Os Blueprints da Etapa 3 pedem as estruturas ATUAIS a cada requisição
+# (as carregar_* recriam as globais), via rotas/contexto.py.
+app.config["OBTER_ESTRUTURAS"] = lambda: {
+    "tabela": tabela_paises, "arvore": arvore_clientes, "grafo": grafo_rede}
+app.config["SALVAR_REDE"] = lambda: salvar_rede()
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
