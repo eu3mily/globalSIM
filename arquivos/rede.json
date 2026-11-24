@@ -1,0 +1,79 @@
+{
+  "vertices": [
+    "BR",
+    "CA",
+    "ES",
+    "FR",
+    "IT",
+    "JP",
+    "PT",
+    "US"
+  ],
+  "arestas": [
+    {
+      "origem": "BR",
+      "destino": "ES",
+      "latencia": 140
+    },
+    {
+      "origem": "BR",
+      "destino": "PT",
+      "latencia": 120
+    },
+    {
+      "origem": "BR",
+      "destino": "US",
+      "latencia": 110
+    },
+    {
+      "origem": "CA",
+      "destino": "JP",
+      "latencia": 140
+    },
+    {
+      "origem": "CA",
+      "destino": "US",
+      "latencia": 25
+    },
+    {
+      "origem": "ES",
+      "destino": "FR",
+      "latencia": 25
+    },
+    {
+      "origem": "ES",
+      "destino": "IT",
+      "latencia": 60
+    },
+    {
+      "origem": "ES",
+      "destino": "PT",
+      "latencia": 15
+    },
+    {
+      "origem": "FR",
+      "destino": "IT",
+      "latencia": 30
+    },
+    {
+      "origem": "FR",
+      "destino": "PT",
+      "latencia": 35
+    },
+    {
+      "origem": "FR",
+      "destino": "US",
+      "latencia": 90
+    },
+    {
+      "origem": "IT",
+      "destino": "JP",
+      "latencia": 210
+    },
+    {
+      "origem": "JP",
+      "destino": "US",
+      "latencia": 150
+    }
+  ]
+}
