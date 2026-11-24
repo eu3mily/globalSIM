@@ -252,6 +252,48 @@ class ArvoreB:
 
 def comparar_graus(registros: list[dict], graus=(2, 3, 5, 10)) -> list[dict]:
     """
+    Monta uma Árvore B para cada grau mínimo t, sempre com os MESMOS registros
+    e na MESMA ordem de inserção, e mede o efeito do grau sobre a estrutura.
+
+    registros: dicionários de clientes com a chave "id".
+    Devolve uma linha por grau:
+      {"t", "altura", "divisoes", "nos", "media_nos_visitados", "media_comparacoes"}
+
+    As médias vêm de buscar TODOS os ids em cada árvore: nós visitados mostra
+    o custo de descer a árvore (cresce com a altura); comparações mostra o custo
+    dentro dos nós (cresce com o número de chaves por nó). Árvores com t maior
+    ficam mais baixas, mas comparam mais chaves em cada nó.
+    """
+    resultado = []
+    for t in graus:
+        arvore = ArvoreB(t)
+        for registro in registros:
+            arvore.inserir(registro["id"], registro)
+
+        total_nos_visitados = 0
+        total_comparacoes = 0
+        for registro in registros:
+            arvore.buscar(registro["id"])
+            total_nos_visitados += arvore._ultima_busca["nos_visitados"]
+            total_comparacoes += arvore._ultima_busca["comparacoes"]
+
+        quantidade = len(registros)
+        metricas = arvore.obter_metricas()
+        resultado.append({
+            "t": t,
+            "altura": metricas["altura"],
+            "divisoes": metricas["divisoes"],
+            "nos": metricas["total_nos"],
+            "media_nos_visitados": round(total_nos_visitados / quantidade, 2) if quantidade else 0,
+            "media_comparacoes": round(total_comparacoes / quantidade, 2) if quantidade else 0,
+        })
+    return resultado
+
+
+# ---------- Comparação de graus ----------
+
+def comparar_graus(registros: list[dict], graus=(2, 3, 5, 10)) -> list[dict]:
+    """
     Monta uma Árvore B para cada grau mínimo t, com os MESMOS registros e na
     MESMA ordem de inserção, e mede o efeito de t sobre a estrutura.
 

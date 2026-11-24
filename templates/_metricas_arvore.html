@@ -1,0 +1,44 @@
+{# Instrumentação da Árvore B. Espera a variável 'metricas_arvore' vinda de obter_metricas(). #}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <h6 class="text-muted fw-bold mb-0">Status da Árvore B (Instrumentação)</h6>
+            <span class="small text-muted">
+                Grau mínimo t = {{ metricas_arvore.grau_minimo }} (CLRS) · de {{ metricas_arvore.grau_minimo - 1 }}
+                a {{ metricas_arvore.max_chaves }} chaves por nó (raiz pode ter menos)
+            </span>
+        </div>
+        <div class="row row-cols-2 row-cols-md-5 g-3 text-center">
+            <div class="col">
+                <div class="gs-metrica">
+                    <div class="gs-valor">{{ metricas_arvore.grau_minimo }}</div>
+                    <div class="gs-rotulo">Grau mínimo (t)</div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="gs-metrica">
+                    <div class="gs-valor">{{ metricas_arvore.elementos }}</div>
+                    <div class="gs-rotulo">Elementos</div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="gs-metrica">
+                    <div class="gs-valor">{{ metricas_arvore.altura }}</div>
+                    <div class="gs-rotulo">Altura (níveis)</div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="gs-metrica">
+                    <div class="gs-valor">{{ metricas_arvore.total_nos }}</div>
+                    <div class="gs-rotulo">Nós</div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="gs-metrica">
+                    <div class="gs-valor">{{ metricas_arvore.divisoes }}</div>
+                    <div class="gs-rotulo">Divisões</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

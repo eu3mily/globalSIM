@@ -81,3 +81,69 @@ body {
 .text-uppercase::placeholder {
     text-transform: none;
 }
+
+/* ---------- Árvore B: nós, chaves e caminho da busca ---------- */
+
+.gs-no {
+    background-color: #fff;
+    border: 2px solid var(--gs-azul-claro);
+    border-radius: 0.5rem;
+    padding: 0.35rem 0.5rem;
+    min-width: 3rem;
+}
+
+.gs-no-nivel {
+    font-size: 0.7rem;
+    color: #6c757d;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.gs-no-achado {
+    border-color: #198754;
+    background-color: #e8f5ee;
+}
+
+.gs-no-falha {
+    border-color: #dc3545;
+    background-color: #fdecee;
+}
+
+.gs-chave {
+    font-family: var(--bs-font-monospace);
+    font-size: 0.8rem;
+    background-color: #eef3fb;
+    border-radius: 0.25rem;
+    padding: 0.1rem 0.35rem;
+}
+
+.gs-chave-alvo {
+    background-color: #ffc107;
+    font-weight: 700;
+}
+
+.gs-seta {
+    color: var(--gs-azul-claro);
+    font-weight: 700;
+}
+
+.gs-arvore {
+    overflow-x: auto;
+    padding-bottom: 0.5rem;
+}
+
+.gs-nivel {
+    margin-bottom: 1rem;
+}
+
+.gs-nivel-rotulo {
+    font-size: 0.8rem;
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+}
+
+.gs-nivel-nos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
