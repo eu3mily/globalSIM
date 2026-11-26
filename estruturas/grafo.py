@@ -188,13 +188,102 @@ class Grafo:
     # MÓDULO 2 — Buscas em largura e profundidade
     # ==================================================================
     def bfs(self, origem):
-        raise NotImplementedError("Implementado no Módulo 2")
+        """Busca em Largura (fila FIFO).
+
+        Visita a origem, depois todos os vizinhos a 1 salto, depois os de 2
+        saltos, e assim por diante. Devolve a ordem de visita, o nível
+        (número de saltos) de cada país e o pai na árvore de busca.
+        """
+        origem = self._normalizar(origem)
+        if origem not in self._adj:
+            raise ValueError(f"País {origem} não está na rede.")
+        inicio = time.perf_counter()
+        self.metricas["execucoes_bfs"] += 1
+
+        visitados = {origem}
+        nivel = {origem: 0}
+        pai = {origem: None}
+        ordem = []
+        fila = deque([origem])
+        arestas_examinadas = 0
+
+        while fila:
+            atual = fila.popleft()
+            ordem.append(atual)
+            for vizinho, _ in self.vizinhos(atual):
+                arestas_examinadas += 1
+                if vizinho not in visitados:
+                    visitados.add(vizinho)
+                    nivel[vizinho] = nivel[atual] + 1
+                    pai[vizinho] = atual
+                    fila.append(vizinho)
+
+        return {
+            "algoritmo": "BFS",
+            "origem": origem,
+            "ordem": ordem,
+            "nivel": nivel,
+            "pai": pai,
+            "nao_alcancados": [v for v in self.vertices() if v not in visitados],
+            "arestas_examinadas": arestas_examinadas,
+            "tempo_ms": round((time.perf_counter() - inicio) * 1000, 4),
+        }
 
     def dfs(self, origem):
-        raise NotImplementedError("Implementado no Módulo 2")
+        """Busca em Profundidade (pilha LIFO, versão iterativa).
+
+        Segue um caminho o mais longe possível antes de voltar (backtracking).
+        Os vizinhos são empilhados em ordem inversa para que a visita
+        aconteça em ordem alfabética, igual à versão recursiva.
+        """
+        origem = self._normalizar(origem)
+        if origem not in self._adj:
+            raise ValueError(f"País {origem} não está na rede.")
+        inicio = time.perf_counter()
+        self.metricas["execucoes_dfs"] += 1
+
+        visitados = set()
+        pai = {origem: None}
+        profundidade = {origem: 0}
+        ordem = []
+        pilha = [origem]
+        arestas_examinadas = 0
+        maior_pilha = 1
+
+        while pilha:
+            atual = pilha.pop()
+            if atual in visitados:
+                continue
+            visitados.add(atual)
+            ordem.append(atual)
+            for vizinho, _ in reversed(self.vizinhos(atual)):
+                arestas_examinadas += 1
+                if vizinho not in visitados:
+                    pai[vizinho] = atual
+                    profundidade[vizinho] = profundidade[atual] + 1
+                    pilha.append(vizinho)
+            maior_pilha = max(maior_pilha, len(pilha))
+
+        return {
+            "algoritmo": "DFS",
+            "origem": origem,
+            "ordem": ordem,
+            "nivel": {v: profundidade[v] for v in ordem},
+            "pai": {v: pai[v] for v in ordem},
+            "nao_alcancados": [v for v in self.vertices() if v not in visitados],
+            "arestas_examinadas": arestas_examinadas,
+            "maior_pilha": maior_pilha,
+            "tempo_ms": round((time.perf_counter() - inicio) * 1000, 4),
+        }
 
     def caminho_menos_saltos(self, origem, destino):
-        raise NotImplementedError("Implementado no Módulo 2")
+        """Usa a árvore da BFS para obter o caminho com menos conexões
+        (sem considerar latência) — útil para comparar com o Dijkstra."""
+        resultado = self.bfs(origem)
+        destino = self._normalizar(destino)
+        if destino not in resultado["pai"]:
+            return []
+        return self.reconstruir_caminho(resultado["pai"], destino)
 
     # ==================================================================
     # MÓDULO 3 — Dijkstra (rota de menor latência)
