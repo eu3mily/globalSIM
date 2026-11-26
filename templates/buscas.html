@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "_grafo_svg.html" import desenhar_grafo %}
+{% block title %}Buscas na rede{% endblock %}
+{% block content %}
+<h1 class="h3">Buscas na rede: BFS e DFS</h1>
+<p class="text-muted">A BFS usa uma <strong>fila</strong> e visita por camadas (menor número de conexões).
+A DFS usa uma <strong>pilha</strong> e vai até o fim de um caminho antes de voltar.</p>
+
+<form method="get" action="{{ url_for('buscas.buscas') }}" class="row g-2 align-items-end mb-4">
+  <div class="col-sm-3">
+    <label class="form-label" for="origem">Origem</label>
+    <select class="form-select" id="origem" name="origem">
+      {% for v in vertices %}<option value="{{ v }}" {% if v == origem %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-sm-3">
+    <label class="form-label" for="destino">Destino (opcional)</label>
+    <select class="form-select" id="destino" name="destino">
+      <option value="">—</option>
+      {% for v in vertices %}<option value="{{ v }}" {% if v == destino %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-sm-2"><button class="btn btn-primary w-100">Buscar</button></div>
+</form>
+
+{% if bfs %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card h-100 shadow-sm"><div class="card-body">
+      <h2 class="h5">BFS a partir de {{ origem }} <span class="badge bg-primary">fila</span></h2>
+      <p class="mb-2"><strong>Ordem de visita:</strong> {{ bfs.ordem | join(' → ') }}</p>
+      <table class="table table-sm">
+        <thead><tr><th>País</th><th>Nível (saltos)</th><th>Pai</th></tr></thead>
+        <tbody>
+          {% for v in bfs.ordem %}
+          <tr><td>{{ v }}</td><td>{{ bfs.nivel[v] }}</td><td>{{ bfs.pai[v] or '—' }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="mb-1"><strong>Não alcançados:</strong> {{ bfs.nao_alcancados | join(', ') or 'nenhum' }}</p>
+      <p class="mb-0 small text-muted">Arestas examinadas: {{ bfs.arestas_examinadas }} · tempo: {{ bfs.tempo_ms }} ms</p>
+      {% if menos_saltos %}
+      <p class="mt-3 mb-0"><strong>Menor número de conexões até {{ destino }}:</strong> {{ menos_saltos | join(' → ') }}</p>
+      <p class="small text-muted mb-0">Menos saltos não significa menor latência: compare com o Dijkstra.</p>
+      {% endif %}
+    </div></div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card h-100 shadow-sm"><div class="card-body">
+      <h2 class="h5">DFS a partir de {{ origem }} <span class="badge bg-secondary">pilha</span></h2>
+      <p class="mb-2"><strong>Ordem de visita:</strong> {{ dfs.ordem | join(' → ') }}</p>
+      <table class="table table-sm">
+        <thead><tr><th>País</th><th>Profundidade</th><th>Pai</th></tr></thead>
+        <tbody>
+          {% for v in dfs.ordem %}
+          <tr><td>{{ v }}</td><td>{{ dfs.nivel[v] }}</td><td>{{ dfs.pai[v] or '—' }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="mb-1"><strong>Não alcançados:</strong> {{ dfs.nao_alcancados | join(', ') or 'nenhum' }}</p>
+      <p class="mb-0 small text-muted">Arestas examinadas: {{ dfs.arestas_examinadas }} · maior pilha: {{ dfs.maior_pilha }} · tempo: {{ dfs.tempo_ms }} ms</p>
+    </div></div>
+  </div>
+</div>
+
+<div class="row g-4 mt-1">
+  <div class="col-lg-6">
+    <div class="card shadow-sm"><div class="card-body">
+      <h3 class="h6">Desenho da BFS (número = ordem de visita{% if menos_saltos %}; destaque = caminho com menos conexões{% endif %})</h3>
+      {{ desenhar_grafo(desenho_bfs) }}
+    </div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card shadow-sm"><div class="card-body">
+      <h3 class="h6">Desenho da DFS (número = ordem de visita)</h3>
+      {{ desenhar_grafo(desenho_dfs) }}
+    </div></div>
+  </div>
+</div>
+{% else %}
+<div class="alert alert-info">Escolha uma origem para ver as buscas.</div>
+{% endif %}
+{% endblock %}

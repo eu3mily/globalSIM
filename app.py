@@ -8,6 +8,7 @@ from estruturas import ArvoreB, Grafo, TabelaHashPaises, comparar_graus
 from servicos.pacotes import buscar_pacote, carregar_pacotes, listar_pacotes, pacote_cobre
 from servicos.planejador import analisar_roteiro
 from rotas.rede import bp as rede_bp
+from rotas.buscas import bp as buscas_bp
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CAMINHO_JSON = os.environ.get(
@@ -614,6 +615,7 @@ app.config["OBTER_ESTRUTURAS"] = lambda: {
     "tabela": tabela_paises, "arvore": arvore_clientes, "grafo": grafo_rede}
 app.config["SALVAR_REDE"] = lambda: salvar_rede()
 app.register_blueprint(rede_bp)
+app.register_blueprint(buscas_bp)
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
