@@ -4,6 +4,7 @@ A lógica fica em estruturas/grafo.py; aqui só há HTTP (GET/POST + PRG)."""
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from rotas.contexto import estruturas, salvar_rede
+from servicos.visualizacao import montar_desenho
 
 bp = Blueprint("rede", __name__, url_prefix="/rede")
 
@@ -34,6 +35,7 @@ def rede():
         arestas=grafo.arestas(),
         resumo=grafo.resumo(),
         metricas=grafo.metricas,
+        desenho=montar_desenho(grafo),
     )
 
 

@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% from "_grafo_svg.html" import desenhar_grafo %}
 {% block title %}Rede Internacional{% endblock %}
 {% block content %}
 <h1 class="h3">Rede internacional (Grafo ponderado)</h1>
+<div class="card shadow-sm mb-4"><div class="card-body">{{ desenhar_grafo(desenho) }}</div></div>
 
 <div class="row g-3 mb-4">
   {% for rotulo, valor in [("Vértices (países)", resumo.vertices), ("Arestas (conexões)", resumo.arestas),
