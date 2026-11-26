@@ -1,0 +1,17 @@
+{# Macro que desenha o grafo em SVG a partir do dict de servicos/visualizacao.py #}
+{% macro desenhar_grafo(d) %}
+<svg viewBox="0 0 {{ d.largura }} {{ d.altura }}" class="w-100" role="img" aria-label="Desenho da rede de países">
+  {% for l in d.linhas %}
+  <line x1="{{ l.x1 }}" y1="{{ l.y1 }}" x2="{{ l.x2 }}" y2="{{ l.y2 }}"
+        stroke="{{ '#d63384' if l.destaque else '#adb5bd' }}" stroke-width="{{ 4 if l.destaque else 2 }}"/>
+  <text x="{{ l.mx }}" y="{{ l.my }}" font-size="11" fill="{{ '#d63384' if l.destaque else '#6c757d' }}" text-anchor="middle">{{ l.latencia }} ms</text>
+  {% endfor %}
+  {% for n in d.nos %}
+  <circle cx="{{ n.x }}" cy="{{ n.y }}" r="18" fill="{{ '#d63384' if n.destaque else '#0d6efd' }}"/>
+  <text x="{{ n.x }}" y="{{ n.y + 4 }}" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle">{{ n.codigo }}</text>
+  {% if n.rotulo %}
+  <text x="{{ n.x }}" y="{{ n.y + 32 }}" font-size="11" font-weight="bold" text-anchor="middle">{{ n.rotulo }}</text>
+  {% endif %}
+  {% endfor %}
+</svg>
+{% endmacro %}
