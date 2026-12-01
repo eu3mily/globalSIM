@@ -1,4 +1,5 @@
 # 🌐 GlobalSIM 
+O GlobalSIM é uma aplicação web que gerencia clientes, pacotes e a cobertura de eSIMs em países. Os dados são guardados em estruturas implementadas do zero: uma Tabela Hash para os países, uma Árvore B para os clientes e um grafo ponderado para a rede de conexões entre países. Sobre o grafo, o sistema executa BFS e DFS, calcula o caminho com menos conexões e a rota de menor latência com Dijkstra, e exibe o resultado em um desenho SVG. O projeto também traz um planejador de viagem que recomenda pacotes e roteiros com base nesses dados.
 
 ## 🛠 Tecnologias e estruturas
 * **Linguagem e web:** Python 3 + Flask (roteamento, `request`, `render_template()`, `redirect()`, `url_for()`, mensagens `flash`) e Jinja2 com Bootstrap 5.
