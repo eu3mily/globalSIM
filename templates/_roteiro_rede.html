@@ -1,0 +1,74 @@
+{# Planejador na rede (Etapa 3, Módulo 4). Espera 'rede' (servicos/roteiro_rede.py) e 'desenho_rede'. #}
+{% from "_grafo_svg.html" import desenhar_grafo %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-4">
+        <h5 class="fw-bold mb-1">Rota na rede (Grafo)</h5>
+        <p class="text-muted small">
+            Cada trecho usa o Dijkstra (menor latência). A melhor ordem de visita é testada por força bruta
+            sobre as permutações, com o primeiro país digitado fixo como origem.
+        </p>
+
+        {% for erro in rede.erros %}<div class="alert alert-danger">{{ erro }}</div>{% endfor %}
+        {% for aviso in rede.avisos %}<div class="alert alert-warning">{{ aviso }}</div>{% endfor %}
+
+        {% if rede.melhor_custo is not none %}
+        <div class="row g-3 mb-4 text-center">
+            <div class="col-6 col-md-3"><div class="gs-metrica">
+                <div class="gs-valor">{{ rede.melhor_custo }} ms</div>
+                <div class="gs-rotulo">Melhor ordem{% if rede.retornar %} (com volta){% endif %}</div>
+            </div></div>
+            <div class="col-6 col-md-3"><div class="gs-metrica">
+                <div class="gs-valor">{% if rede.custo_digitado is not none %}{{ rede.custo_digitado }} ms{% else %}—{% endif %}</div>
+                <div class="gs-rotulo">Ordem digitada</div>
+            </div></div>
+            <div class="col-6 col-md-3"><div class="gs-metrica">
+                <div class="gs-valor">{{ rede.economia }} ms</div>
+                <div class="gs-rotulo">Economia</div>
+            </div></div>
+            <div class="col-6 col-md-3"><div class="gs-metrica">
+                <div class="gs-valor">{{ rede.testadas }}</div>
+                <div class="gs-rotulo">Ordens testadas · {{ rede.dijkstras }} Dijkstras</div>
+            </div></div>
+        </div>
+
+        <p class="mb-2">
+            Ordem digitada: <span class="gs-codigo">{{ rede.ordem_digitada|join(' → ') }}</span><br>
+            Melhor ordem: <strong class="gs-codigo">{{ rede.melhor_ordem|join(' → ') }}{% if rede.retornar %} → {{ rede.origem }}{% endif %}</strong>
+        </p>
+
+        <div class="table-responsive mb-4">
+            <table class="table align-middle mb-0">
+                <thead class="table-light"><tr><th>Trecho</th><th>Caminho (Dijkstra)</th><th class="text-end">Latência</th></tr></thead>
+                <tbody>
+                {% for t in rede.trechos %}
+                    <tr>
+                        <td class="gs-codigo">{{ t.de }} → {{ t.para }}</td>
+                        <td>
+                            {{ t.nomes|join(' → ') }}
+                            {% if t.caminho|length > 2 %}<span class="badge bg-light text-dark border">passa por {{ t.caminho[1:-1]|join(', ') }}</span>{% endif %}
+                        </td>
+                        <td class="text-end">{{ t.latencia }} ms</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-6"><div class="gs-metrica text-center">
+                <div class="gs-valor">{{ rede.latencia_media }} ms</div>
+                <div class="gs-rotulo">Latência média por trecho · nota {{ rede.nota_latencia }}</div>
+            </div></div>
+            {% if rede.indice_com_latencia is not none %}
+            <div class="col-md-6"><div class="gs-metrica text-center">
+                <div class="gs-valor">{{ rede.indice_com_latencia }}</div>
+                <div class="gs-rotulo">Índice de Roteiro com latência (80% Etapa 2 + 20% latência)</div>
+            </div></div>
+            {% endif %}
+        </div>
+
+        {{ desenhar_grafo(desenho_rede) }}
+        <p class="small text-muted mt-2 mb-0">Em rosa, a rota completa; o número abaixo de cada país é a ordem de visita.</p>
+        {% endif %}
+    </div>
+</div>

@@ -7,6 +7,8 @@ import re
 from estruturas import ArvoreB, Grafo, TabelaHashPaises, comparar_graus
 from servicos.pacotes import buscar_pacote, carregar_pacotes, listar_pacotes, pacote_cobre
 from servicos.planejador import analisar_roteiro
+from servicos.roteiro_rede import analisar_roteiro_na_rede
+from servicos.visualizacao import montar_desenho
 from rotas.rede import bp as rede_bp
 from rotas.buscas import bp as buscas_bp
 from rotas.consulta_rede import bp as consulta_rede_bp
@@ -574,10 +576,11 @@ def consulta_integrada():
 def planejador_roteiro():
     """Lê o formulário, chama o serviço servicos/planejador.py e renderiza o resultado.
     A aplicação do pacote recomendado é feita pela rota associar_pacote."""
-    formulario = {"roteiro": "", "id_cliente": "", "dias": "", "perfil": "moderado"}
+    formulario = {"roteiro": "", "id_cliente": "", "dias": "", "perfil": "moderado", "voltar": False}
     erros = []
-    analise = None
+    analise = rede = desenho_rede = None
     if request.method == "POST":
+        formulario["voltar"] = request.form.get("voltar_origem") == "1"
         formulario["roteiro"] = request.form.get("roteiro", "").strip()
         formulario["id_cliente"] = request.form.get("id_cliente", "").strip()
         formulario["dias"] = request.form.get("dias", "").strip()
@@ -599,8 +602,17 @@ def planejador_roteiro():
             if "erro" in analise:
                 erros.append(analise["erro"])
                 analise = None
+            else:
+                # Etapa 3: a mesma análise ganha a rede (Dijkstra, melhor ordem e latência no índice).
+                rede = analisar_roteiro_na_rede(
+                    grafo_rede, tabela_paises, [d["codigo"] for d in analise["destinos"]],
+                    retornar=formulario["voltar"], indice_etapa2=analise["indice"],
+                )
+                desenho_rede = montar_desenho(
+                    grafo_rede, caminho=rede["rota_completa"], rotulos=rede["rotulos"])
 
-    return render_template("planejador_roteiro.html", analise=analise, formulario=formulario, erros=erros)
+    return render_template("planejador_roteiro.html", analise=analise, formulario=formulario, erros=erros,
+                           rede=rede, desenho_rede=desenho_rede)
 
 
 # ---------- Carregamento inicial (depois das rotas) ----------
