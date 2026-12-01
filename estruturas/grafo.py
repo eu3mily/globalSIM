@@ -289,4 +289,62 @@ class Grafo:
     # MÓDULO 3 — Dijkstra (rota de menor latência)
     # ==================================================================
     def dijkstra(self, origem, destino=None):
-        raise NotImplementedError("Implementado no Módulo 3")
+        """Menor latência acumulada a partir da origem.
+
+        Usa uma fila de prioridade (heap binário do módulo heapq) com pares
+        (distância, vértice). Sempre extrai o vértice ainda não fechado com
+        a menor distância e tenta "relaxar" as arestas que saem dele:
+            se dist[u] + peso(u, v) < dist[v]  ->  dist[v] é atualizada.
+        Se destino for informado, para assim que ele é fechado.
+        """
+        origem = self._normalizar(origem)
+        if origem not in self._adj:
+            raise ValueError(f"País {origem} não está na rede.")
+        if destino is not None:
+            destino = self._normalizar(destino)
+            if destino not in self._adj:
+                raise ValueError(f"País {destino} não está na rede.")
+
+        inicio = time.perf_counter()
+        self.metricas["execucoes_dijkstra"] += 1
+
+        dist = {v: float("inf") for v in self._adj}
+        anterior = {v: None for v in self._adj}
+        dist[origem] = 0
+        fechados = set()
+        heap = [(0, origem)]
+        extracoes = relaxamentos = 0
+
+        while heap:
+            d, u = heapq.heappop(heap)
+            if u in fechados:
+                continue  # entrada antiga no heap, já existe distância melhor
+            fechados.add(u)
+            extracoes += 1
+            if u == destino:
+                break
+            for v, peso in self.vizinhos(u):
+                if v in fechados:
+                    continue
+                nova = d + peso
+                if nova < dist[v]:
+                    dist[v] = nova
+                    anterior[v] = u
+                    relaxamentos += 1
+                    heapq.heappush(heap, (nova, v))
+
+        resultado = {
+            "algoritmo": "Dijkstra",
+            "origem": origem,
+            "distancias": {v: (None if dist[v] == float("inf") else dist[v]) for v in dist},
+            "anterior": anterior,
+            "extracoes": extracoes,
+            "relaxamentos": relaxamentos,
+            "tempo_ms": round((time.perf_counter() - inicio) * 1000, 4),
+        }
+        if destino is not None:
+            alcancado = dist[destino] != float("inf")
+            resultado["destino"] = destino
+            resultado["caminho"] = self.reconstruir_caminho(anterior, destino) if alcancado else []
+            resultado["latencia_total"] = dist[destino] if alcancado else None
+        return resultado
