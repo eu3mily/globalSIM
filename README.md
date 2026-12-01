@@ -1,4 +1,4 @@
-# 🌐 GlobalSIM — Etapas 1 e 2
+# 🌐 GlobalSIM — Etapas 1, 2 e 3
 
 Projeto acadêmico da disciplina Estruturas de Dados II (UNEB). O GlobalSIM administra países atendidos, clientes e eSIMs de uma operadora internacional de internet móvel, com estruturas de dados implementadas do zero.
 
@@ -10,9 +10,10 @@ Projeto acadêmico da disciplina Estruturas de Dados II (UNEB). O GlobalSIM admi
 
 ## 🛠 Tecnologias e estruturas
 * **Linguagem e web:** Python 3 + Flask (roteamento, `request`, `render_template()`, `redirect()`, `url_for()`, mensagens `flash`) e Jinja2 com Bootstrap 5.
-* **Persistência:** JSON (`arquivos/paises.json` e `arquivos/clientes.json`), gravado de forma atômica (arquivo temporário e `os.replace`).
+* **Persistência:** JSON (`arquivos/paises.json`, `arquivos/clientes.json` e `arquivos/rede.json`), gravado de forma atômica (arquivo temporário e `os.replace`).
 * **Tabela Hash (Etapa 1):** encadeamento separado, função hash polinomial, redimensionamento dinâmico e instrumentação. Guarda os países (chave: código de 2 letras) e o índice de eSIMs (eSIM → id do cliente).
 * **Árvore B (Etapa 2):** guarda os clientes, com o id como chave.
+* **Grafo (Etapa 3):** a rede internacional de países, ponderada pela latência, em lista de adjacência (`estruturas/grafo.py`), persistida em `arquivos/rede.json`.
 * **Políticas de busca:** nenhuma busca de cliente é feita na lista do JSON. Toda busca passa pela Árvore B.
 
 ## 📘 Etapa 1: países e cobertura
@@ -71,6 +72,38 @@ A lógica fica em `servicos/planejador.py`, separada das rotas. Ela recebe as es
 
 **Por que força bruta na recomendação:** com 5 pacotes há 2⁵ − 1 = 31 combinações não vazias. Testar todas é simples de explicar e garante a melhor resposta. Às vezes "Europa Plus + América Basic" sai mais barato que o Global, e às vezes não.
 
+## 📘 Etapa 3: grafo, rotas de menor latência e diferencial integrado
+
+### O grafo
+* **Representação:** grafo ponderado **não direcionado**. Cada país é um vértice (mesmo código de 2 letras da Tabela Hash), cada conexão é uma aresta e o peso é a **latência simulada em ms** (inteiro positivo).
+* **Lista de adjacência** (`{país: {vizinho: latência}}`): a rede é esparsa (8 países, 13 conexões, densidade 0,464), então guardar só o que existe custa O(V + E) e listar vizinhos custa O(grau). Uma matriz gastaria V² posições.
+* **Integração com a Tabela Hash:** só entram na rede países que a Tabela Hash encontra. Cadastrar um país cria o vértice (isolado) e removê-lo apaga o vértice e as conexões.
+* **Persistência:** `rede.json` é carregado no grafo ao iniciar o servidor e gravado de forma atômica a cada alteração.
+
+### Algoritmos
+| Algoritmo | Estrutura auxiliar | Complexidade | Onde aparece |
+|---|---|---|---|
+| BFS (largura) | fila (`deque`) | O(V + E) | `/rede/buscas`, caminho com menos saltos |
+| DFS (profundidade) | pilha (lista) | O(V + E) | `/rede/buscas` |
+| Dijkstra | fila de prioridade (`heapq`) | O((V + E) log V) | `/consulta-rede`, `/planejador` |
+
+A BFS minimiza o número de conexões e o Dijkstra minimiza a latência total. De BR a IT, a BFS acha `BR → ES → IT` (200 ms) e o Dijkstra acha `BR → PT → FR → IT` (185 ms). O Dijkstra só é correto com pesos não negativos; por isso a latência precisa ser um inteiro positivo.
+
+### Páginas novas
+* `/rede/`: resumo, lista de adjacência, desenho em SVG, cadastro e remoção de conexões e inclusão de um país já cadastrado na rede.
+* `/rede/buscas`: BFS e DFS a partir de um país, com ordem de visita, níveis e instrumentação.
+* `/consulta-rede`: cliente (Árvore B) → país (Tabela Hash) → pacote → rede (Grafo) → rota de menor latência (Dijkstra), passo a passo.
+
+### Diferencial: o Planejador usa a rede (`servicos/roteiro_rede.py`)
+O Planejador da Etapa 2 continua igual e ganha a rede:
+1. **Matriz de latências:** um Dijkstra completo a partir de cada país do roteiro.
+2. **Melhor ordem de visita:** testa todas as permutações dos destinos (o primeiro país digitado é a origem e fica fixo) e escolhe a de menor latência total. É uma versão pequena do Problema do Caixeiro Viajante, por força bruta, como a recomendação de pacotes da Etapa 2. Limite de 6 destinos além da origem (720 ordens). Para roteiros maiores usaríamos o vizinho mais próximo ou programação dinâmica (Held-Karp).
+3. **Trechos reais:** o caminho de cada trecho pode passar por países fora do roteiro (ex.: `ES → FR → IT` custa 55 ms, menos que a conexão direta de 60 ms).
+4. **Opção de voltar ao país de origem** no fim da viagem.
+5. **Latência no Índice de Roteiro:** a latência média por trecho vira uma nota (até 60 ms = 1,0; 300 ms ou mais = 0,0; linear entre os dois). **Índice com latência = 80% do índice da Etapa 2 + 20% da nota.** O índice original continua sendo mostrado ao lado.
+
+Exemplo: `BR, IT, PT, ES` digitado nessa ordem custa 265 ms; a melhor ordem é `BR → PT → ES → IT`, com 190 ms (economia de 75 ms). Com índice da Etapa 2 igual a 80 e nota 0,986, o índice com latência é 0,8 × 80 + 0,2 × 98,6 = 83,7.
+
 ## ⚙️ Como executar
 1. Crie e ative o ambiente virtual:
    * Windows: `python -m venv venv` e depois `venv\Scripts\activate`
@@ -96,7 +129,12 @@ Os testes gravam os dados de clientes numa pasta temporária, então não altera
 4. **Consulta integrada:** em `/consulta`, use um id de cliente e o país `IT`. Veja os dois blocos e o veredito.
 5. **Planejador:** em `/planejador`, use o roteiro `JP` com 5 dias. A recomendação deve ser o Global. Repita com um cliente e confira compatibilidade e Índice de Roteiro.
 6. **Aplicar pacote:** no Planejador com cliente, clique em "Aplicar pacote recomendado". O pacote do cliente muda na página de detalhe.
-7. **Persistência:** pare o servidor (`Ctrl+C`), suba de novo com `python app.py` e confira que países e clientes voltam com os mesmos dados.
+7. **Rede (Etapa 3):** em `/rede/`, crie a conexão `BR–JP` com 300 ms e remova-a depois. Em `/rede/buscas`, compare BFS e DFS a partir de `BR`.
+8. **Consulta de conectividade:** em `/consulta-rede`, use um cliente com pacote e destino `IT`: a rota deve ser `BR → PT → FR → IT` (185 ms). Remova a conexão `PT–FR` e repita: passa a ser `BR → PT → ES → FR → IT` (190 ms). Recrie `PT–FR` com 35 ms.
+9. **Planejador na rede:** em `/planejador`, use o roteiro `BR, IT, PT, ES` com 10 dias. A melhor ordem deve economizar 75 ms e o índice com latência aparece ao lado do índice da Etapa 2.
+10. **Persistência:** pare o servidor (`Ctrl+C`), suba de novo com `python app.py` e confira que países e clientes voltam com os mesmos dados.
 
-## 🚀 Roadmap: Etapa 3
-Grafos e rotas de menor latência. O Planejador ganha um quarto componente no Índice de Roteiro: a latência da rota, calculada com Dijkstra entre os países do roteiro. A melhor sequência de visita será encontrada por permutações (até 7 países, ou 5.040 ordens) ou pela heurística do vizinho mais próximo.
+## 🚀 Possíveis evoluções
+* Sequência de visita para roteiros grandes com o vizinho mais próximo ou Held-Karp, em vez de força bruta.
+* Latências medidas em vez de simuladas, e rede com mais países.
+* Remoção de clientes na Árvore B (não exigida no enunciado).

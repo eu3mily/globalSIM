@@ -1,0 +1,45 @@
+{# Seção "Rota na rede" do planejador (Módulo 4). Uso no planejador_roteiro.html:
+   {% from "_roteiro_rede.html" import mostrar_roteiro_rede %}
+   {% if rede %}{{ mostrar_roteiro_rede(rede, desenho_rede, indice_etapa2) }}{% endif %} #}
+{% from "_grafo_svg.html" import desenhar_grafo %}
+{% macro mostrar_roteiro_rede(rede, desenho, indice_etapa2) %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-4">
+        <h5 class="fw-bold mb-3">Rota na rede (Grafo + Dijkstra)</h5>
+        {% for a in rede.avisos %}<div class="alert alert-warning small mb-2">{{ a }}</div>{% endfor %}
+        {% for e in rede.erros %}<div class="alert alert-secondary small mb-2">{{ e }}</div>{% endfor %}
+        {% if not rede.erros %}
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <table class="table table-sm">
+                    <tr><th>Ordem digitada</th>
+                        <td>{{ rede.origem }} → {{ rede.ordem_digitada | join(" → ") }}{% if rede.retornar %} → {{ rede.origem }}{% endif %}</td>
+                        <td class="text-nowrap">{{ rede.custo_digitado if rede.custo_digitado is not none else "sem rota" }} ms</td></tr>
+                    <tr class="table-success"><th>Melhor ordem</th>
+                        <td>{{ rede.origem }} → {{ rede.ordem_otimizada | join(" → ") }}{% if rede.retornar %} → {{ rede.origem }}{% endif %}</td>
+                        <td class="text-nowrap">{{ rede.custo_otimizado }} ms</td></tr>
+                </table>
+                {% if rede.economia_ms %}
+                    <p>Visitando nessa ordem a latência total cai <strong>{{ rede.economia_ms }} ms</strong>.</p>
+                {% else %}
+                    <p>A ordem digitada já é a de menor latência.</p>
+                {% endif %}
+                <h6 class="fw-bold">Trechos (caminho real na rede)</h6>
+                <ol class="small">
+                    {% for t in rede.trechos %}<li>{{ t.de }} → {{ t.para }}: {{ t.caminho | join(" → ") }} ({{ t.latencia }} ms)</li>{% endfor %}
+                </ol>
+                <p class="small mb-1">Latência média por trecho: <strong>{{ rede.latencia_media_trecho }} ms</strong>
+                    → nota de latência <strong>{{ rede.nota_latencia }}</strong></p>
+                {% if rede.indice_com_latencia is defined %}
+                    <p class="mb-1">Índice de Roteiro com latência: <strong class="fs-5">{{ rede.indice_com_latencia }}</strong></p>
+                    <p class="small text-muted">80% do Índice da Etapa 2 ({{ indice_etapa2 }}) + 20% da nota de latência.</p>
+                {% endif %}
+                <p class="small text-muted mb-0">Instrumentação: {{ rede.execucoes_dijkstra }} execuções de Dijkstra,
+                    {{ rede.permutacoes_testadas }} ordens testadas.</p>
+            </div>
+            <div class="col-lg-7">{{ desenhar_grafo(desenho) }}</div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endmacro %}

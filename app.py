@@ -6,7 +6,9 @@ import re
 
 from estruturas import ArvoreB, Grafo, TabelaHashPaises, comparar_graus
 from servicos.pacotes import buscar_pacote, carregar_pacotes, listar_pacotes, pacote_cobre
-from servicos.planejador import analisar_roteiro
+from servicos.planejador import analisar_roteiro, normalizar_destinos
+from servicos.roteiro_rede import analisar_roteiro_na_rede, combinar_indice
+from servicos.visualizacao import montar_desenho
 from rotas.rede import bp as rede_bp
 from rotas.buscas import bp as buscas_bp
 from rotas.consulta_rede import bp as consulta_rede_bp
@@ -600,7 +602,20 @@ def planejador_roteiro():
                 erros.append(analise["erro"])
                 analise = None
 
-    return render_template("planejador_roteiro.html", analise=analise, formulario=formulario, erros=erros)
+    # Módulo 4 (Etapa 3): a mesma lista de códigos que o planejador da Etapa 2 usa
+    # (normalizar_destinos) vai para o Grafo. O 1º país é a origem.
+    rede = desenho_rede = None
+    if analise:
+        rede = analisar_roteiro_na_rede(grafo_rede, tabela_paises,
+                                        normalizar_destinos(formulario["roteiro"]),
+                                        retornar=request.values.get("voltar_origem") == "1")
+        if not rede["erros"]:
+            rede["indice_com_latencia"] = combinar_indice(analise["indice"], rede["nota_latencia"])
+        desenho_rede = montar_desenho(grafo_rede, caminho=rede.get("rota_completa"),
+                                      rotulos=rede.get("rotulos"))
+
+    return render_template("planejador_roteiro.html", analise=analise, formulario=formulario, erros=erros,
+                           rede=rede, desenho_rede=desenho_rede)
 
 
 # ---------- Carregamento inicial (depois das rotas) ----------
