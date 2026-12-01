@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_roteiro_rede.html" import mostrar_roteiro_rede %}
 {% block title %}Planejador de Viagem{% endblock %}
 {% block content %}
 <div class="mb-4">
@@ -32,11 +33,15 @@
                 </select>
             </div>
             <div class="col-12">
-                <div class="form-check mb-3">
+                <div class="form-check">
                     <input class="form-check-input" type="checkbox" id="voltar_origem" name="voltar_origem" value="1"
-                           {% if formulario.voltar %}checked{% endif %}>
-                    <label class="form-check-label" for="voltar_origem">Voltar ao país de origem no fim da viagem</label>
+                           {% if request.values.get('voltar_origem') == '1' %}checked{% endif %}>
+                    <label class="form-check-label" for="voltar_origem">
+                        Voltar à origem no fim da viagem <span class="text-muted">(o primeiro país do roteiro é a origem)</span>
+                    </label>
                 </div>
+            </div>
+            <div class="col-12">
                 <button class="btn btn-primary px-4" type="submit">Analisar roteiro</button>
             </div>
         </form>
@@ -101,8 +106,6 @@
         </div>
     </div>
 
-    {% if rede %}{% include "_roteiro_rede.html" %}{% endif %}
-
     {% if analise.cliente %}
     <div class="card shadow-sm border-0 mb-4">
         <div class="card-body p-4">
@@ -152,5 +155,6 @@
             {% endif %}
         </div>
     </div>
+    {% if rede %}{{ mostrar_roteiro_rede(rede, desenho_rede, analise.indice) }}{% endif %}
 {% endif %}
 {% endblock %}
