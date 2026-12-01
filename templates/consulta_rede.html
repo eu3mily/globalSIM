@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% from "_grafo_svg.html" import desenhar_grafo %}
+{% block title %}Consulta de Conectividade{% endblock %}
+{% block content %}
+<div class="mb-4">
+    <h3 class="fw-bold mb-1">Consulta de conectividade</h3>
+    <p class="text-muted mb-0">Consulta final integrada: cliente (Árvore B) × cobertura do destino (Tabela Hash) ×
+        pacote × rota de menor latência na rede (Grafo + Dijkstra).</p>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-4">
+        <form method="GET" action="{{ url_for('consulta_rede.consulta_rede') }}" class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label for="cliente" class="form-label">ID do cliente</label>
+                <input type="text" id="cliente" name="cliente" class="form-control gs-codigo"
+                       placeholder="ex.: 77085" inputmode="numeric" maxlength="5" required value="{{ id_digitado }}">
+            </div>
+            <div class="col-md-3">
+                <label for="origem" class="form-label">Origem</label>
+                <select id="origem" name="origem" class="form-select">
+                    {% for v in vertices %}<option value="{{ v }}" {% if v == origem %}selected{% endif %}>{{ v }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="destino" class="form-label">Destino</label>
+                <input type="text" id="destino" name="destino" class="form-control text-uppercase gs-codigo"
+                       placeholder="ex.: IT" maxlength="2" pattern="[A-Za-z]{2}" required value="{{ destino }}">
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-primary w-100" type="submit">Consultar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if resultado %}
+<div class="row g-4">
+    <div class="col-lg-5">
+        {% if resultado.ok %}
+        <div class="card shadow-sm border-0 mb-3">
+            <div class="card-body p-4">
+                <h6 class="text-muted fw-bold text-uppercase mb-3">Consulta de conectividade</h6>
+                <dl class="row mb-0">
+                    <dt class="col-5">Cliente</dt><dd class="col-7">{{ resultado.cliente.nome }}</dd>
+                    <dt class="col-5">eSIM</dt><dd class="col-7 gs-codigo">{{ resultado.cliente.esim or 'sem eSIM' }}</dd>
+                    <dt class="col-5">Status</dt><dd class="col-7">{{ resultado.cliente.status | capitalize }}</dd>
+                </dl>
+                <hr>
+                <dl class="row mb-0">
+                    <dt class="col-5">Pacote</dt><dd class="col-7">{{ resultado.pacote.nome }}</dd>
+                    <dt class="col-5">Dados</dt><dd class="col-7">{{ resultado.pacote.dados_gb }} GB</dd>
+                    <dt class="col-5">Validade</dt><dd class="col-7">{{ resultado.pacote.validade_dias }} dias</dd>
+                </dl>
+                <hr>
+                <dl class="row mb-0">
+                    <dt class="col-5">Destino</dt><dd class="col-7">{{ resultado.pais_destino.pais }}</dd>
+                    <dt class="col-5">Cobertura</dt>
+                    <dd class="col-7">Disponível{% if not resultado.pacote_cobre %} <span class="text-danger">(fora do pacote atual)</span>{% endif %}</dd>
+                    <dt class="col-5">Tecnologia</dt><dd class="col-7"><span class="badge bg-success">{{ resultado.pais_destino.tecnologia }}</span></dd>
+                </dl>
+                <hr>
+                <p class="mb-1"><strong>Melhor rota:</strong><br>{{ resultado.rota.nomes | join(" → ") }}</p>
+                <p class="mb-0"><strong>Latência estimada:</strong> {{ resultado.rota.latencia_total }} ms</p>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0 mb-3">
+            <div class="card-body">
+                <h6 class="text-muted fw-bold mb-2">Trechos da rota</h6>
+                <table class="table table-sm mb-2">
+                    <thead><tr><th>Trecho</th><th class="text-end">Latência</th></tr></thead>
+                    <tbody>
+                    {% for t in resultado.rota.trechos %}
+                        <tr><td>{{ t.de }} → {{ t.para }}</td><td class="text-end">{{ t.latencia }} ms</td></tr>
+                    {% endfor %}
+                    </tbody>
+                    <tfoot><tr><th>Total</th><th class="text-end">{{ resultado.rota.latencia_total }} ms</th></tr></tfoot>
+                </table>
+                <p class="small text-muted mb-0">
+                    <strong>Instrumentação.</strong>
+                    Árvore B: {{ resultado.busca.nos_visitados }} nós visitados, {{ resultado.busca.comparacoes }} comparações.
+                    Dijkstra: {{ resultado.rota.extracoes }} extrações do heap, {{ resultado.rota.relaxamentos }} relaxamentos,
+                    {{ resultado.rota.tempo_ms }} ms.
+                    Caminho com menos conexões (BFS): {{ resultado.rota.menos_saltos | join(" → ") }}
+                    — menos saltos não significa menor latência.
+                </p>
+            </div>
+        </div>
+        {% endif %}
+        {% for a in resultado.avisos %}<div class="alert alert-warning small">{{ a }}</div>{% endfor %}
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card shadow-sm border-0 mb-3">
+            <div class="card-body">
+                <h6 class="text-muted fw-bold mb-3">Passo a passo da consulta</h6>
+                <ol class="list-group list-group-numbered">
+                    {% for e in resultado.etapas %}
+                    <li class="list-group-item {% if not e.ok %}list-group-item-danger{% endif %}">
+                        <strong>{{ e.estrutura }}</strong> — <code>{{ e.operacao }}</code><br>
+                        <span class="small">→ {{ e.resultado }}</span>
+                    </li>
+                    {% endfor %}
+                </ol>
+            </div>
+        </div>
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <h6 class="text-muted fw-bold mb-2">Rede {% if resultado.rota %}(em destaque: a rota de menor latência){% endif %}</h6>
+                {{ desenhar_grafo(desenho) }}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
