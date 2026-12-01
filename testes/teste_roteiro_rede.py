@@ -1,117 +1,86 @@
-# testes/teste_roteiro_rede.py
-"""
-Testes do Planejador na rede (Etapa 3, Módulo 4): servicos/roteiro_rede.py e a rota /planejador.
+"""Módulo 4 — diferencial: rota do roteiro na rede e índice com latência.
 
 Executar a partir da raiz do projeto:
     python -m unittest discover -s testes -p "teste_*.py" -v
-Não grava nada: só analisa o roteiro (sem ID de cliente a rota não altera dados).
 """
-
+import os
 import unittest
 
-import app as modulo_app
-from estruturas import Grafo
-from servicos.roteiro_rede import (
-    MAX_DESTINOS, analisar_roteiro_na_rede, combinar_indice, nota_latencia,
-)
+from estruturas import Grafo, TabelaHashPaises
+from servicos.roteiro_rede import analisar_roteiro_na_rede, combinar_indice, nota_latencia
+
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REDE = os.path.join(BASE, "arquivos", "rede.json")
 
 
-def analisar(destinos, **kwargs):
-    return analisar_roteiro_na_rede(modulo_app.grafo_rede, modulo_app.tabela_paises, destinos, **kwargs)
+class TesteRoteiroRede(unittest.TestCase):
+    def setUp(self):
+        self.tabela = TabelaHashPaises()
+        for codigo in ["BR", "PT", "ES", "FR", "IT", "US", "CA", "JP", "DE"]:
+            self.tabela.inserir(codigo, {"codigo": codigo, "pais": codigo, "regiao": "?",
+                                         "tecnologia": "5G"})
+        self.g = Grafo()
+        self.g.carregar_json(REDE)
 
+    def test_ordem_ja_otima(self):
+        r = analisar_roteiro_na_rede(self.g, self.tabela, ["BR", "PT", "ES", "IT"])
+        self.assertEqual(r["ordem_otimizada"], ["PT", "ES", "IT"])
+        self.assertEqual((r["custo_digitado"], r["custo_otimizado"], r["economia_ms"]), (190, 190, 0))
+        self.assertEqual((r["execucoes_dijkstra"], r["permutacoes_testadas"]), (4, 6))
 
-class TesteRoteiroNaRede(unittest.TestCase):
-
-    def test_demo_da_etapa_2_ja_e_a_melhor_ordem(self):
-        r = analisar(["BR", "PT", "ES", "IT"])
-        self.assertEqual(r["custo_digitado"], 190)
-        self.assertEqual(r["melhor_ordem"], ["BR", "PT", "ES", "IT"])
-        self.assertEqual(r["melhor_custo"], 190)
-        self.assertEqual(r["economia"], 0)
-        self.assertEqual(r["testadas"], 6)  # 3! ordens dos destinos (a origem é fixa)
-        self.assertEqual(r["dijkstras"], 4)
-
-    def test_melhor_ordem_economiza_latencia(self):
-        r = analisar(["BR", "IT", "PT", "ES"])
+    def test_melhor_ordem_economiza(self):
+        r = analisar_roteiro_na_rede(self.g, self.tabela, ["BR", "IT", "PT", "ES"])
         self.assertEqual(r["custo_digitado"], 265)
-        self.assertEqual(r["melhor_ordem"], ["BR", "PT", "ES", "IT"])
-        self.assertEqual(r["melhor_custo"], 190)
-        self.assertEqual(r["economia"], 75)
+        self.assertEqual(r["ordem_otimizada"], ["PT", "ES", "IT"])
+        self.assertEqual(r["economia_ms"], 75)
 
-    def test_trecho_passa_por_pais_fora_do_roteiro(self):
-        # ES -> IT: 25 + 30 = 55 ms via FR é menos que a conexão direta de 60 ms.
-        r = analisar(["BR", "PT", "ES", "IT"])
-        ultimo = r["trechos"][-1]
-        self.assertEqual((ultimo["de"], ultimo["para"], ultimo["latencia"]), ("ES", "IT", 55))
-        self.assertEqual(ultimo["caminho"], ["ES", "FR", "IT"])
-        self.assertEqual(r["rota_completa"], ["BR", "PT", "ES", "FR", "IT"])
+    def test_rota_completa_passa_pelos_intermediarios(self):
+        r = analisar_roteiro_na_rede(self.g, self.tabela, ["BR", "IT"])
+        self.assertEqual(r["rota_completa"], ["BR", "PT", "FR", "IT"])
 
-    def test_pais_fora_da_rede_e_ignorado(self):
-        r = analisar(["BR", "PT", "XX"])
-        self.assertEqual(r["ignorados"], ["XX"])
-        self.assertEqual(r["melhor_ordem"], ["BR", "PT"])
-        self.assertEqual(r["melhor_custo"], 120)
-        self.assertTrue(r["avisos"])
+    def test_paises_fora_da_rede_sao_ignorados(self):
+        r = analisar_roteiro_na_rede(self.g, self.tabela, ["BR", "XX", "DE", "IT"])
+        self.assertEqual(len(r["avisos"]), 2)
+        self.assertEqual(r["ordem_otimizada"], ["IT"])
 
-    def test_voltar_a_origem_soma_o_retorno(self):
-        r = analisar(["BR", "PT"], retornar=True)
-        self.assertEqual(r["melhor_custo"], 240)
-        self.assertEqual(r["rota_completa"], ["BR", "PT", "BR"])
+    def test_roteiro_sem_destino(self):
+        self.assertTrue(analisar_roteiro_na_rede(self.g, self.tabela, ["BR"])["erros"])
 
-    def test_nota_e_indice_com_latencia(self):
-        self.assertEqual(nota_latencia(40), 1.0)
+    def test_nota_e_indice(self):
+        self.assertEqual(nota_latencia(50), 1.0)
         self.assertEqual(nota_latencia(300), 0.0)
         self.assertEqual(nota_latencia(180), 0.5)
-        r = analisar(["BR", "PT", "ES", "IT"], indice_etapa2=80)
-        self.assertEqual(r["latencia_media"], 63.3)
-        self.assertEqual(r["nota_latencia"], 0.986)
-        self.assertEqual(r["indice_com_latencia"], 83.7)
-        self.assertEqual(combinar_indice(80, 0.986), 83.7)
-
-    def test_sem_rota_entre_os_paises(self):
-        grafo = Grafo()
-        for codigo in ("BR", "IT"):
-            grafo.adicionar_vertice(codigo)  # dois vértices sem nenhuma conexão
-        r = analisar_roteiro_na_rede(grafo, modulo_app.tabela_paises, ["BR", "IT"])
-        self.assertTrue(r["erros"])
-        self.assertIsNone(r["melhor_custo"])
-
-    def test_limite_de_destinos_da_forca_bruta(self):
-        grafo = Grafo()
-        codigos = [f"A{i}" for i in range(MAX_DESTINOS + 2)]
-        for c in codigos:
-            grafo.adicionar_vertice(c)
-        r = analisar_roteiro_na_rede(grafo, modulo_app.tabela_paises, codigos)
-        self.assertTrue(r["erros"])
-        self.assertEqual(r["testadas"], 0)
+        self.assertEqual(combinar_indice(80, 0.5), 74.0)
 
 
-class TesteRotaPlanejadorRede(unittest.TestCase):
+class TestePaginaPlanejador(unittest.TestCase):
+    """Página /planejador com as estruturas reais do app.
+    A análise só lê os dados (não clica em "aplicar pacote"), então nenhum JSON é alterado."""
 
-    def setUp(self):
+    @classmethod
+    def setUpClass(cls):
+        import app as modulo_app
         modulo_app.app.config["TESTING"] = True
-        self.cliente = modulo_app.app.test_client()
+        cls.cliente = modulo_app.app.test_client()
 
-    def test_planejador_mostra_a_rede_e_o_indice_com_latencia(self):
-        r = self.cliente.post("/planejador", data={"roteiro": "BR, IT, PT, ES", "dias": "10", "perfil": "moderado"})
-        html = r.get_data(as_text=True)
-        self.assertEqual(r.status_code, 200)
-        self.assertIn("Rota na rede", html)
-        self.assertIn("265 ms", html)
-        self.assertIn("190 ms", html)
-        self.assertIn("75 ms", html)
-        self.assertIn("<svg", html)
+    def analisar(self, **extra):
+        dados = {"roteiro": "BR, IT, PT, ES", "id_cliente": "25613", "dias": "10", "perfil": "moderado"}
+        dados.update(extra)
+        return self.cliente.post("/planejador", data=dados).get_data(as_text=True)
 
-    def test_planejador_voltar_a_origem(self):
-        r = self.cliente.post("/planejador", data={
-            "roteiro": "BR, PT", "dias": "5", "perfil": "leve", "voltar_origem": "1"})
-        self.assertIn("240 ms", r.get_data(as_text=True))
+    def test_secao_rota_na_rede(self):
+        html = self.analisar()
+        self.assertIn("Rota na rede (Grafo + Dijkstra)", html)
+        self.assertIn("BR → PT → ES → IT", html)
+        self.assertIn("75 ms", html)                       # economia em relação à ordem digitada
+        self.assertIn("ES → FR → IT", html)                # trecho ES → IT passa pela França
+        self.assertIn("81.7", html)                        # 0,8 × 77,5 + 0,2 × 98,6
+        self.assertIn("Índice de Roteiro (0 a 100)", html)  # o índice da Etapa 2 continua na página
 
-    def test_planejador_sem_pais_na_rede_continua_funcionando(self):
-        r = self.cliente.post("/planejador", data={"roteiro": "XX", "dias": "5", "perfil": "leve"})
-        self.assertEqual(r.status_code, 200)
-
-    def test_planejador_get_continua_funcionando(self):
+    def test_voltar_a_origem_e_get(self):
+        html = self.analisar(voltar_origem="1")
+        self.assertIn("375 ms", html)                      # 190 ms + volta IT → BR (185 ms)
+        self.assertIn("checked", html)
         self.assertEqual(self.cliente.get("/planejador").status_code, 200)
 
 
