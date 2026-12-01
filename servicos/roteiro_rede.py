@@ -1,25 +1,29 @@
-# servicos/roteiro_rede.py
 """
-Planejador de Viagem na rede (Etapa 3, Módulo 4): o diferencial passa a usar o Grafo.
+DIFERENCIAL — Etapa 3: o Planejador Inteligente ganha a REDE.
 
-Para um roteiro (lista de códigos de países) o serviço:
-  1. monta uma matriz de latências com um Dijkstra completo a partir de cada ponto;
-  2. testa todas as ordens de visita (força bruta sobre as permutações, uma versão
-     pequena do Problema do Caixeiro Viajante) e escolhe a de menor latência total;
-  3. reconstrói o caminho real de cada trecho (pode passar por países fora do roteiro);
-  4. transforma a latência média por trecho em uma nota e a combina com o Índice de
-     Roteiro da Etapa 2.
+Na Etapa 2 o planejador (servicos/planejador.py) já usa a Tabela Hash
+(cobertura de cada país do roteiro) e a Árvore B (cliente e pacote atual),
+recomenda pacotes e calcula o Índice de Roteiro. Este módulo acrescenta o
+Grafo:
 
-Recebe as estruturas por parâmetro e não importa nada de app.py (como servicos/planejador.py).
-Não altera planejador.py nem pacotes.py: os testes da Etapa 2 continuam valendo.
+  a) para o roteiro digitado (o 1º país é a origem), calcula com Dijkstra a
+     rota de menor latência de cada trecho;
+  b) descobre a ORDEM de visita dos destinos que minimiza a latência total
+     (versão pequena do Problema do Caixeiro Viajante, resolvida por força
+     bruta sobre uma matriz de latências gerada pelo Dijkstra);
+  c) transforma a latência média por trecho em uma nota (0 a 1) que entra no
+     Índice de Roteiro com peso de 20%.
+
+Complexidade: k+1 execuções de Dijkstra (k = nº de destinos) para a matriz,
+mais k! ordens testadas. Por isso o cálculo é limitado a MAX_DESTINOS.
 """
 
 from itertools import permutations
 
-LATENCIA_OTIMA = 60      # ms por trecho: até aqui a nota é 1,0
-LATENCIA_RUIM = 300      # ms por trecho: daqui em diante a nota é 0,0
-PESO_LATENCIA = 0.2      # índice com latência = 80% índice da Etapa 2 + 20% nota de latência
-MAX_DESTINOS = 6         # destinos além da origem: 6! = 720 ordens no máximo
+MAX_DESTINOS = 6
+LATENCIA_OTIMA = 60      # ms por trecho que vale nota 1,0
+LATENCIA_RUIM = 300      # ms por trecho que vale nota 0,0
+PESO_LATENCIA = 0.20     # participação da latência no Índice de Roteiro
 
 
 def nota_latencia(latencia_media):
@@ -37,91 +41,92 @@ def combinar_indice(indice_etapa2, nota):
 
 
 def _custo(ordem, origem, matriz, retornar):
-    """Latência total de visitar `ordem` (a partir de `origem`); None se algum trecho não tem rota."""
     pontos = [origem, *ordem] + ([origem] if retornar else [])
     total = 0
     for a, b in zip(pontos, pontos[1:]):
-        trecho = matriz[a][b]
-        if trecho is None:
+        if matriz[a][b] is None:
             return None
-        total += trecho
+        total += matriz[a][b]
     return total
 
 
-def analisar_roteiro_na_rede(grafo, tabela, destinos, retornar=False, indice_etapa2=None):
+def analisar_roteiro_na_rede(grafo, tabela, roteiro, retornar=False):
     """
-    destinos: códigos na ordem digitada (sem repetidos). O primeiro é a origem e fica fixo.
-    retornar: se True, a viagem volta ao país de origem no fim.
-    indice_etapa2: Índice de Roteiro da Etapa 2, para combinar com a latência (opcional).
+    roteiro: códigos na ordem digitada no planejador (ex.: ["BR", "IT", "PT", "ES"]).
+             O primeiro é a origem; os demais são os destinos.
     """
-    r = {
-        "erros": [], "avisos": [], "ignorados": [], "retornar": retornar,
-        "origem": None, "ordem_digitada": [], "custo_digitado": None,
-        "melhor_ordem": [], "melhor_custo": None, "economia": 0,
-        "testadas": 0, "dijkstras": 0, "trechos": [], "rota_completa": [], "rotulos": {},
-        "latencia_media": None, "nota_latencia": None, "indice_com_latencia": None,
-    }
+    codigos, vistos = [], set()
+    for c in roteiro:
+        c = str(c).strip().upper()
+        if c and c not in vistos:
+            vistos.add(c)
+            codigos.append(c)
 
-    validos = [c for c in destinos if grafo.existe_vertice(c)]
-    r["ignorados"] = [c for c in destinos if not grafo.existe_vertice(c)]
-    if r["ignorados"]:
-        r["avisos"].append(f"Fora da rede (ignorados): {', '.join(r['ignorados'])}.")
-    if not validos:
-        r["erros"].append("Nenhum país do roteiro está na rede.")
+    r = {"erros": [], "avisos": [], "retornar": retornar}
+
+    # Só entram no cálculo países atendidos (Tabela Hash) e presentes na rede (Grafo)
+    validos = []
+    for c in codigos:
+        if tabela.buscar(c) is None:
+            r["avisos"].append(f"{c}: fora de área, ignorado no cálculo da rota.")
+        elif not grafo.existe_vertice(c):
+            r["avisos"].append(f"{c}: atendido, mas sem vértice na rede; ignorado na rota.")
+        else:
+            validos.append(c)
+
+    if len(validos) < 2:
+        r["erros"].append("A rota precisa de uma origem e pelo menos um destino na rede.")
         return r
-    origem, restantes = validos[0], validos[1:]
-    r["origem"] = origem
-    if not restantes:
-        r["avisos"].append("Só há um país da rede no roteiro: não há trechos para calcular.")
-        r["ordem_digitada"] = r["melhor_ordem"] = list(validos)
-        return r
-    if len(restantes) > MAX_DESTINOS:
-        r["erros"].append(f"A melhor ordem é testada por força bruta: use no máximo {MAX_DESTINOS + 1} países "
-                          f"na rede (a origem e mais {MAX_DESTINOS}).")
+    if len(validos) - 1 > MAX_DESTINOS:
+        r["erros"].append(f"Cálculo de ordem limitado a {MAX_DESTINOS} destinos (k! ordens).")
         return r
 
-    # a) Matriz de latências: um Dijkstra completo por ponto do roteiro.
+    origem, destinos = validos[0], validos[1:]
+
+    # a) Matriz de latências: um Dijkstra completo por ponto do roteiro
     matriz, anteriores = {}, {}
     for p in validos:
         res = grafo.dijkstra(p)
         matriz[p] = {q: res["distancias"][q] for q in validos}
         anteriores[p] = res["anterior"]
-    r["dijkstras"] = len(validos)
 
-    # b) Ordem digitada x melhor ordem (força bruta sobre as permutações).
-    r["ordem_digitada"] = list(validos)
-    r["custo_digitado"] = _custo(restantes, origem, matriz, retornar)
+    # b) Ordem digitada x melhor ordem (força bruta sobre as permutações)
+    custo_digitado = _custo(destinos, origem, matriz, retornar)
     melhor_ordem, melhor_custo, testadas = None, None, 0
-    for perm in permutations(restantes):
+    for perm in permutations(destinos):
         testadas += 1
         c = _custo(perm, origem, matriz, retornar)
         if c is not None and (melhor_custo is None or c < melhor_custo):
             melhor_ordem, melhor_custo = list(perm), c
-    r["testadas"] = testadas
     if melhor_custo is None:
         r["erros"].append("Não existe rota que ligue todos os países do roteiro.")
         return r
-    r["melhor_ordem"] = [origem, *melhor_ordem]
-    r["melhor_custo"] = melhor_custo
-    if r["custo_digitado"] is not None:
-        r["economia"] = r["custo_digitado"] - melhor_custo
 
-    # c) Trechos reais da melhor ordem: o caminho de cada trecho pode ter intermediários.
-    pontos = r["melhor_ordem"] + ([origem] if retornar else [])
-    rota = [origem]
-    for a, b in zip(pontos, pontos[1:]):
+    paradas = [origem, *melhor_ordem] + ([origem] if retornar else [])
+    trechos, rota_completa = [], [origem]
+    for a, b in zip(paradas, paradas[1:]):
         caminho = grafo.reconstruir_caminho(anteriores[a], b)
-        r["trechos"].append({
-            "de": a, "para": b, "latencia": matriz[a][b], "caminho": caminho,
-            "nomes": [(tabela.buscar(c) or {}).get("pais", c) for c in caminho],
-        })
-        rota.extend(caminho[1:])
-    r["rota_completa"] = rota
-    r["rotulos"] = {c: f"{i + 1}º" for i, c in enumerate(r["melhor_ordem"])}
+        trechos.append({"de": a, "para": b, "caminho": caminho, "latencia": matriz[a][b]})
+        rota_completa += caminho[1:]
 
-    # d) Latência no Índice de Roteiro.
-    r["latencia_media"] = round(melhor_custo / len(r["trechos"]), 1)
-    r["nota_latencia"] = nota_latencia(r["latencia_media"])
-    if indice_etapa2 is not None:
-        r["indice_com_latencia"] = combinar_indice(indice_etapa2, r["nota_latencia"])
+    media = melhor_custo / len(trechos)
+    rotulos = {origem: "origem"}
+    for i, d in enumerate(melhor_ordem):
+        rotulos[d] = f"parada {i + 1}"
+
+    r.update({
+        "origem": origem,
+        "ordem_digitada": destinos,
+        "custo_digitado": custo_digitado,
+        "ordem_otimizada": melhor_ordem,
+        "custo_otimizado": melhor_custo,
+        "economia_ms": (custo_digitado - melhor_custo) if custo_digitado is not None else None,
+        "execucoes_dijkstra": len(validos),
+        "permutacoes_testadas": testadas,
+        "trechos": trechos,
+        "rota_completa": rota_completa,
+        "latencia_media_trecho": round(media, 1),
+        "nota_latencia": nota_latencia(media),
+        "rotulos": rotulos,
+    })
     return r
