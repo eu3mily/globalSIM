@@ -1,12 +1,4 @@
-# 🌐 GlobalSIM — Etapas 1, 2 e 3
-
-Projeto acadêmico da disciplina Estruturas de Dados II (UNEB). O GlobalSIM administra países atendidos, clientes e eSIMs de uma operadora internacional de internet móvel, com estruturas de dados implementadas do zero.
-
-## 👥 Equipe
-* **Felipe Duque Flores Silva:** Árvore B, instrumentação e comparação de graus (`estruturas/arvore_b.py`), e Tabela Hash da Etapa 1 (`estruturas/tabela_hash.py`).
-* **Guilherme Garboggini Melo Andrade:** backend de clientes, gerador da base, persistência e integração final (`app.py`, `scripts/gerar_clientes.py`).
-* **João Victor Novaes Cirino:** interface web, templates Jinja, Bootstrap e CSS (`templates/`, `static/`).
-* **Emily Camile Veloz Valente:** pacotes de serviço, consulta integrada, Planejador de Viagem v2 e documentação (`servicos/pacotes.py`, `servicos/planejador.py`, `README.md`).
+# 🌐 GlobalSIM 
 
 ## 🛠 Tecnologias e estruturas
 * **Linguagem e web:** Python 3 + Flask (roteamento, `request`, `render_template()`, `redirect()`, `url_for()`, mensagens `flash`) e Jinja2 com Bootstrap 5.
